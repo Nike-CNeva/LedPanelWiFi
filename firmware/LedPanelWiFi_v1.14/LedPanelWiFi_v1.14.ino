@@ -1057,7 +1057,7 @@ void setup() {
         webOtaBytes = 0;
         const size_t freeSketchSpace = ESP.getFreeSketchSpace();
         const size_t maxSketchSpace = freeSketchSpace > 0x1000 ? (freeSketchSpace - 0x1000) & 0xFFFFF000 : 0;
-        if (!filename.endsWith(".bin") || maxSketchSpace == 0 || !Update.begin(maxSketchSpace, U_FLASH)) {
+        if (!filename.equalsIgnoreCase("firmware.bin") || maxSketchSpace == 0 || !Update.begin(maxSketchSpace, U_FLASH)) {
           webOtaUploadFailed = true;
         }
       }
