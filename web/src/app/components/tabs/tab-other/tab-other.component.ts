@@ -209,6 +209,20 @@ export class TabOtherComponent extends Base implements OnInit, OnDestroy {
   }
 
   onFirmwareSelected() {
+    if (!this.firmwareUploader.queue.length) {
+      this.dialog.open(ConfirmationDialogComponent, {
+        width: '400px',
+        panelClass: 'centralized-dialog-content',
+        data: {
+          title: this.L.$('Ошибка'),
+          message: this.L.$('Выберите файл прошивки размером не более 950 КБ.'),
+          useCancel: false,
+          okText: this.L.$('OK')
+        }
+      });
+      return;
+    }
+
     while (this.firmwareUploader.queue.length > 1) {
       this.firmwareUploader.removeFromQueue(this.firmwareUploader.queue[0]);
     }
