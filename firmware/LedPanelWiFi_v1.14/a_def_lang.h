@@ -62,11 +62,11 @@
   // Тогда при получении списка WebUI пропустит пустые эффекты, но позиции останутся правильными и эффект "SD-карта" будет иметь ID=47, а не 44
   
   #if (USE_ANIMATION == 1)
-    "#if (USE_WEATHER == 1)
+    #if (USE_WEATHER == 1)
     ",Анимация,Погода,Слайды"
   #else
     ",Анимация,,Слайды"
-  #endif"
+  #endif
   #else  
     ",,,"
   #endif
@@ -363,11 +363,11 @@
     "Curtain,Traffic,Dawn,Stream,Fireworks,Stripes"
     
   #if (USE_ANIMATION == 1)
-    "#if (USE_WEATHER == 1)
+    #if (USE_WEATHER == 1)
     ",Animation,Weather,Slides"
   #else
     ",Animation,,Slides"
-  #endif"
+  #endif
   #else  
     ",,,"
   #endif
@@ -665,11 +665,11 @@
     "Amanecer,Corriente,Fuegos art,Rayas"
   
   #if (USE_ANIMATION == 1)
-    "#if (USE_WEATHER == 1)
+    #if (USE_WEATHER == 1)
     ",Animación,Clima,Diapositivas"
   #else
     ",Animación,,Diapositivas"
-  #endif"
+  #endif
   #else
     ",,,"
   #endif
@@ -977,11 +977,11 @@
   // Lai, atslēdzot, piemēram, “Animācija”, “Laikapstākļi”, “Slaidi”, netiktu veikta nobīde - trūkstošo efektu numerācija tiek nodota kā tukša virkne
   // Tad, iegūstot sarakstu, WebUI izlaidīs tukšos efektus, bet pozīcijas paliks pareizas, un efektam “SD karte” būs ID=47, nevis 44.
   #if (USE_ANIMATION == 1)
-  "#if (USE_WEATHER == 1)
+  #if (USE_WEATHER == 1)
   ",Animācija,Laikapstākļi,Slaidi"
   #else
   ",Animācija,,Slaidi"
-  #endif"
+  #endif
   #else 
   ",,,"
   #endif
@@ -1280,11 +1280,11 @@
   // Wtedy przy odbieraniu listy WebUI pominie puste efekty, ale pozycje pozostaną poprawne, a efekt „Karta SD” będzie miał ID=47, a nie 44 
   
   #if (USE_ANIMATION == 1) 
-    "#if (USE_WEATHER == 1)
+    #if (USE_WEATHER == 1)
     ",Animacja,Pogoda,Slajdy"
   #else
     ",Animacja,,Slajdy"
-  #endif" 
+  #endif
   #else   
     ",,," 
   #endif 
