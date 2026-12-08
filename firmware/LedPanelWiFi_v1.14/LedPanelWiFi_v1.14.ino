@@ -355,6 +355,7 @@
 static const size_t WEB_OTA_MAX_SIZE = 950 * 1024;
 static bool webOtaUploadFailed = false;
 static size_t webOtaBytes = 0;
+static AsyncWebServerRequest *webOtaRequest = nullptr;
 Ticker webOtaRestartTicker;
 #endif
 
@@ -1040,15 +1041,18 @@ void setup() {
   #if defined(ESP8266) && (USE_OTA == 1)
   server.on("/update", HTTP_POST,
     [](AsyncWebServerRequest * request) {
-      if (webOtaUploadFailed || webOtaBytes == 0) {
+      if (webOtaRequest != request || webOtaUploadFailed || webOtaBytes == 0) {
+        if (webOtaRequest == request) webOtaRequest = nullptr;
         request->send(400, "text/plain", "Firmware update failed");
         return;
       }
+      webOtaRequest = nullptr;
       request->send(200, "text/plain", "Firmware update successful. Rebooting...");
       webOtaRestartTicker.once_ms(1500, []() { ESP.restart(); });
     },
     [](AsyncWebServerRequest * request, String filename, size_t index, uint8_t *data, size_t len, bool final) {
       if (!index) {
+        webOtaRequest = request;
         webOtaUploadFailed = false;
         webOtaBytes = 0;
         if (!filename.endsWith(".bin") || !Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
