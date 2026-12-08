@@ -7,7 +7,6 @@ import {WebsocketService} from '../../../services/websocket/websocket.service';
 import {distinctUntilChanged} from "rxjs/operators";
 import {isNullOrUndefinedOrEmpty} from "../../../services/helper";
 import { TabOtherComponent } from '../tab-other/tab-other.component';
-import { TabWeatherComponent } from '../tab-weather/tab-weather.component';
 import { TabNetworkComponent } from '../tab-network/tab-network.component';
 import { TabSynchComponent } from '../tab-synch/tab-synch.component';
 import { TabWiringComponent } from '../tab-wiring/tab-wiring.component';
@@ -32,14 +31,12 @@ import {TabAlarmComponent} from "../tab-alarm/tab-alarm.component";
     TabWiringComponent,
     TabSynchComponent,
     TabNetworkComponent,
-    TabWeatherComponent,
     TabOtherComponent,
     TabLayoutComponent,
   ],
 })
 export class TabSetupComponent extends Base implements OnInit, OnDestroy {
 
-  supportWeather: boolean = false;
   supportE131: boolean = false;
 
   constructor(
@@ -56,7 +53,7 @@ export class TabSetupComponent extends Base implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$), distinctUntilChanged(), debounceTime(1000))
       .subscribe((isConnected: boolean) => {
         if (isConnected) {
-          const request = 'WZ|E0';
+          const request = 'E0';
           this.managementService.getKeys(request);
         }
       });
@@ -66,9 +63,6 @@ export class TabSetupComponent extends Base implements OnInit, OnDestroy {
       .subscribe((key: string) => {
         if (!isNullOrUndefinedOrEmpty(key)) {
           switch (key) {
-            case 'WZ':
-              this.supportWeather = this.managementService.state.supportWeather;
-              break;
             case 'E0':
               this.supportE131 = this.managementService.state.supportE131;
               break;
