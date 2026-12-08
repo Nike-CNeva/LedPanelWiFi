@@ -75,55 +75,6 @@ const uint8_t font3x5_s[][3] PROGMEM = {
   {0x1D, 0x15, 0x1E},             // 9
 };
 
-// отображаем счёт для игр
-void displayScore(uint16_t score) {
-  uint8_t score_size = SCORE_SIZE;
-  uint8_t score_width = 0, num_one = 0, X = 0, Y = 0;
-  String  str(score);
-  uint8_t str_len = str.length();
-  char c;
-
-  // Считаем сколько '1' в счете. '1' имеет более узкое знакоместо в шрифте - 5x7 - 3 колонки, 3х5 - 1 колонку
-  for (uint8_t i=0; i<str.length(); i++) {
-    if (str[i] == '1') num_one++; 
-  }
-  
-  if (score_size == 1) {
-    // Выбран шрифт 5x7/ Вычисляем сколько нужно для отображения счета
-    score_width = str_len * 5 + (str_len - 1) - num_one * 2;   // кол-во цифр 5x7 плюс пробелы между цифрами минус коррекция ширины '1'
-    if (score_width > pWIDTH) score_size = 0;
-    if (score_size == 1) {
-      // Позиция начала вывода счета на матрицу
-      X = (pWIDTH - score_width) / 2;
-      Y = pHEIGHT / 2 - 4;
-      for (uint8_t i=0; i<str.length(); i++) {
-        c = str[i];
-        drawDigit5x7((c - '0'), X, Y, GLOBAL_COLOR_2);
-        if (c == '1') X += 4; else X += 6; 
-      }
-    }
-  }
-
-  if (score_size == 0) {
-    score_width = str_len * 3 + (str_len - 1) - num_one * 2;   // кол-во цифр 3x5 плюс пробелы между цифрами минус коррекция ширины '1'
-    while (score_width > pWIDTH) {
-      // Ширина цифр счета не вмещается в матрицу - удалить левую цифру счета 
-      str = str.substring(1);
-      str_len = str.length();
-      score_width = str_len * 3 + (str_len - 1) - num_one * 2;   // кол-во цифр 3x5 плюс пробелы между цифрами минус коррекция ширины '1'
-    }
-    
-    // Позиция начала вывода счета на матрицу
-    X = (pWIDTH - score_width) / 2;
-    Y = pHEIGHT / 2 - 3;
-    for (uint8_t i=0; i<str.length(); i++) {
-      c = str[i];
-      drawDigit3x5((c - '0'), X, Y, GLOBAL_COLOR_2);
-      if (c == '1') X += 2; else X += 4; 
-    }
-  }
-}
-
 // нарисовать цифру шрифт 3х5 квадратный
 void drawDigit3x5(uint8_t digit, int8_t X, int8_t Y, CRGB color) {
   if (digit > 9) return;
@@ -158,12 +109,6 @@ void drawDigit5x7(uint8_t digit, uint8_t X, uint8_t Y, CRGB color) {
       if (thisByte & (1 << (6 - y))) drawPixelXY(getClockX(x + X), y + Y, color);
     }
   }
-}
-
-// Заглушка чтения кнопок управления игрой
-bool checkButtons() {
-  if (buttons != 4) return true;
-  return false;
 }
 
 void fillAll(uint32_t color) {
