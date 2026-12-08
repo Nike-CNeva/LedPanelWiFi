@@ -21,9 +21,17 @@ def main():
     if not files:
         raise SystemExit("Angular build output is empty")
 
-    if TARGET.exists():
-        shutil.rmtree(TARGET)
     TARGET.mkdir(parents=True, exist_ok=True)
+
+    # Keep the firmware's language, timezone and device-image resources under data/web/a.
+    # Only replace generated Angular assets and its media directory.
+    for existing in TARGET.iterdir():
+        if existing.name == "a":
+            continue
+        if existing.is_dir():
+            shutil.rmtree(existing)
+        else:
+            existing.unlink()
 
     total_source = 0
     total_packed = 0
