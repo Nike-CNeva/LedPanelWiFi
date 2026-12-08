@@ -130,9 +130,9 @@
     <div class="field-container nomargin">
       <div class="action-button center">
         <div class="like-btn firmware-upload">
-          <label class="btn btn-default mat-button" matTooltip="{{L.$('Загрузить файл прошивки .bin')}}">
+          <label class="btn btn-default mat-button" matTooltip="{{L.$('Выберите firmware.bin из артефакта сборки')}}">
             <mat-icon matSuffix>system_update</mat-icon>
-            <span>{{L.$('Выбрать .bin')}}</span>
+            <span>{{L.$('Выбрать firmware.bin')}}</span>
             <form #firmwareUploadForm>
               <input name="file" type="file" style="display: none;" ng2FileSelect
                      [uploader]="firmwareUploader"
