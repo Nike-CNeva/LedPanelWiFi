@@ -1055,7 +1055,8 @@ void setup() {
         webOtaRequest = request;
         webOtaUploadFailed = false;
         webOtaBytes = 0;
-        if (!filename.endsWith(".bin") || !Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
+        const size_t maxSketchSpace = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
+        if (!filename.endsWith(".bin") || maxSketchSpace == 0 || !Update.begin(maxSketchSpace, U_FLASH)) {
           webOtaUploadFailed = true;
         }
       }
