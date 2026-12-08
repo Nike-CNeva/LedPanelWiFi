@@ -18,6 +18,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import {Base} from "../../base.class";
 import {FileUploaderWrapper} from "../../../services/file.uploader.wrapper";
 import {FileUploadModule} from "ng2-file-upload";
+import {FileUploader} from 'ng2-file-upload';
+import {UploadFileComponent} from '../../upload/upload.component';
 import {MatCheckboxModule} from "@angular/material/checkbox";
 
 @Component({
@@ -53,6 +55,7 @@ export class TabOtherComponent extends Base implements OnInit, OnDestroy {
   sd_allow: boolean = false;
   backup_place: number = 0;
   backup_file: string = '';
+  firmwareUploader!: FileUploader;
 
   constructor(
     public socketService: WebsocketService,
@@ -63,6 +66,10 @@ export class TabOtherComponent extends Base implements OnInit, OnDestroy {
     private dialog: MatDialog)
   {
     super();
+    this.firmwareUploader = new FileUploader({
+      url: `http://${this.socketService.host}/update`,
+      maxFileSize: 950 * 1024
+    });
     this.fileUploaderWrapper.complete$.subscribe((result) => {
       if (result.result === 'success') {
         // Отправить команду восстановления конфигурации из загруженного файла
@@ -198,6 +205,52 @@ export class TabOtherComponent extends Base implements OnInit, OnDestroy {
   restart() {
     // $23 4; - перезапуск устройства (reset/restart/reboot)
     this.socketService.sendText('$23 4;');
+  }
+
+  onFirmwareSelected() {
+    while (this.firmwareUploader.queue.length > 1) {
+      this.firmwareUploader.removeFromQueue(this.firmwareUploader.queue[0]);
+    }
+
+    const uploadDialogRef = this.dialog.open(UploadFileComponent, {
+      data: {
+        title: this.L.$('Обновление прошивки'),
+        actionButton: this.L.$('Загрузить'),
+        folder: '',
+        uploader: this.firmwareUploader,
+        fileNewName: ''
+      },
+      panelClass: 'dialog-container'
+    });
+
+    this.uploadFileForm.nativeElement.reset();
+
+    uploadDialogRef.afterClosed().subscribe(result => {
+      this.firmwareUploader.clearQueue();
+      if (result?.result === 'success') {
+        this.dialog.open(ConfirmationDialogComponent, {
+          width: '400px',
+          panelClass: 'centralized-dialog-content',
+          data: {
+            title: this.L.$('Обновление прошивки'),
+            message: this.L.$('Прошивка загружена. Контроллер перезагрузится.'),
+            useCancel: false,
+            okText: this.L.$('OK')
+          }
+        });
+      } else if (result?.result === 'error') {
+        this.dialog.open(ConfirmationDialogComponent, {
+          width: '400px',
+          panelClass: 'centralized-dialog-content',
+          data: {
+            title: this.L.$('Ошибка'),
+            message: this.L.$('Не удалось загрузить прошивку.'),
+            useCancel: false,
+            okText: this.L.$('OK')
+          }
+        });
+      }
+    });
   }
 
   onUpload() {
