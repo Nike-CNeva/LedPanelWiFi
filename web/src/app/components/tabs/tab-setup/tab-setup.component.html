@@ -75,22 +75,6 @@
       </ng-template>
     </mat-tab>
 
-    @if (supportWeather) {
-      <mat-tab>
-        <ng-template mat-tab-label>
-          <mat-icon class="tab-icon" matTooltip="{{L.$('Погода ')}}">filter_drama</mat-icon>
-          <span>{{ L.$('Погода ') }}</span>
-        </ng-template>
-        <ng-template matTabContent>
-          @defer (on viewport) {
-            <app-tab-weather></app-tab-weather>
-          } @placeholder {
-            <div>{{ L.$('Погода ') }}</div>
-          }
-        </ng-template>
-      </mat-tab>
-    }
-
     <mat-tab>
       <ng-template mat-tab-label>
         <mat-icon class="tab-icon" matTooltip="{{L.$('Прочее ')}}">file_download_done</mat-icon>
