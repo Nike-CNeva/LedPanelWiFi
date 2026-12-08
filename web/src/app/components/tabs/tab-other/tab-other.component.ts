@@ -45,6 +45,7 @@ export class TabOtherComponent extends Base implements OnInit, OnDestroy {
   // @ts-ignore
   @ViewChild('input2') input2: ElementRef;
   @ViewChild('uploadFileForm') uploadFileForm!: ElementRef;
+  @ViewChild('firmwareUploadForm') firmwareUploadForm!: ElementRef;
 
   autoLimitFormControl = new FormControl(0, [Validators.required, rangeValidator(0, 50000)]);
   systemNameFormControl = new FormControl('', [Validators.required]);
@@ -223,7 +224,7 @@ export class TabOtherComponent extends Base implements OnInit, OnDestroy {
       panelClass: 'dialog-container'
     });
 
-    this.uploadFileForm.nativeElement.reset();
+    this.firmwareUploadForm.nativeElement.reset();
 
     uploadDialogRef.afterClosed().subscribe(result => {
       this.firmwareUploader.clearQueue();
