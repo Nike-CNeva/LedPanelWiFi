@@ -215,7 +215,7 @@ export class TabOtherComponent extends Base implements OnInit, OnDestroy {
         panelClass: 'centralized-dialog-content',
         data: {
           title: this.L.$('Ошибка'),
-          message: this.L.$('Выберите файл прошивки размером не более 950 КБ.'),
+          message: this.L.$('Выберите файл firmware.bin размером не более 950 КБ.'),
           useCancel: false,
           okText: this.L.$('OK')
         }
