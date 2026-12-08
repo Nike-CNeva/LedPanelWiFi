@@ -360,7 +360,6 @@ String   textAllowWeekDays;                 // Для строк с макрос
 bool     loadingTextFlag = false;           // Флаг инициализации показа строки в режиме MC_TEXT (показ IP адреса); для новой строки оверлейного текста используется специальный вызов prepareNextText() в custom.ino
 bool     showTextNow = false;               // флаг: что в настоящий момент нужно отображать оверлеем: true - оверлей бегущей строки; false - оверлей часов;
 bool     fullTextFlag = false;              // флаг: текст бегущей строки показан полностью (строка убежала)
-bool     gameOverFlag = false;              // флаг: демо-игра завершена
 
 // --- 
 
@@ -635,7 +634,6 @@ bool     sd_card_ok = false;
 
 // ************************* ПРОЧИЕ ПЕРЕМЕННЫЕ *************************
 
-#define  D_GAME_SPEED        150            // скорость игр по умолчанию (мс)
 #define  D_EFFECT_SPEED       80            // скорость эффектов по умолчанию (мс)
 #define  D_EFFECT_SPEED_MIN    0            // пределы регулировки скорости
 #define  D_EFFECT_SPEED_MAX  255
@@ -713,17 +711,10 @@ String   effect_name;                       // текущий режим - на�
 
 // ---------------------------------------------------------------
 
-#define  GLOBAL_COLOR_1 CRGB::Green         // основной цвет №1 для игр
-#define  GLOBAL_COLOR_2 CRGB::Orange        // основной цвет №2 для игр
-#define  SCORE_SIZE 1                       // размер символов счёта в игре. 0 - маленький для 8х8 (шрифт 3х5), 1 - большой (шрифт 5х7)
 
-bool     gameDemo = true;                   // Игры Тетрис, Лабиринт, Змейка работают в демо-режиме
-bool     gamePaused = false;                // Игра на паузе (при ручном управлении игрой) 
-uint8_t  buttons;                           // Эмуляция кнопок управления играми в демо-режиме
 
 // ---------------------------------------------------------------
 
-timerMinim gameTimer(D_GAME_SPEED);         // Таймер скорости игр
 timerMinim effectTimer(D_EFFECT_SPEED);     // Таймер скорости эффекта (шага выполнения эффекта)
 timerMinim clockTimer(D_CLOCK_SPEED);       // Таймер смещения оверлея часов
 timerMinim textTimer(D_TEXT_SPEED);         // Таймер смещения оверлея часов
@@ -884,7 +875,6 @@ uint8_t    pictureHeight;                        // Высота картино�
 String     pictureList;                          // Строка имен файлов картинок, разделенных запятыми, если они найдены в файловой системе SD или FS
 uint8_t    pictureIndexMax;                      // Количество найденных картинок, пригодных к использованию
 uint8_t    pictureIndex;                         // Индекс в массиве pictureList - текущий слайд
-uint8_t    weatherIndex;                         // Индекс анимации "Погода"
 
 // ------------------ ФАЙЛОВАЯ СИСТЕМА SPIFFS --------------------
 

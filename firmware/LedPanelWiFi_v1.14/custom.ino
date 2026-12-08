@@ -693,10 +693,6 @@ void processEffect(uint8_t aMode) {
     case MC_COLORS:              colorsRoutine(); break;
     case MC_LIGHTERS:            lightersRoutine(); break;
     case MC_SWIRL:               swirlRoutine(); break;
-    case MC_MAZE:                mazeRoutine(); break;
-    case MC_SNAKE:               snakeRoutine(); break;
-    case MC_TETRIS:              tetrisRoutine(); break;
-    case MC_ARKANOID:            arkanoidRoutine(); break;
     case MC_PALETTE:             paletteRoutine(); break;
     case MC_MUNCH:               munchRoutine(); break;
     case MC_ANALYZER:            analyzerRoutine(); break;
@@ -717,7 +713,6 @@ void processEffect(uint8_t aMode) {
 
     #if (USE_ANIMATION == 1)
     case MC_IMAGE:               animationRoutine(); break;
-    case MC_WEATHER:             weatherRoutine(); break;
     case MC_SLIDE:               slideRoutine(); break;
     #endif
 
@@ -772,10 +767,6 @@ void releaseEffectResources(uint8_t aMode) {
     case MC_COLORS:              break;
     case MC_LIGHTERS:            lighters2RoutineRelease(); break;
     case MC_SWIRL:               break;
-    case MC_MAZE:                mazeRoutineRelease(); break;
-    case MC_SNAKE:               break;
-    case MC_TETRIS:              break;
-    case MC_ARKANOID:            break;
     case MC_PALETTE:             paletteRoutineRelease(); break;
     case MC_MUNCH:               break;
     case MC_ANALYZER:            analyzerRoutineRelease(); break;
@@ -796,7 +787,6 @@ void releaseEffectResources(uint8_t aMode) {
 
     #if (USE_ANIMATION == 1)
     case MC_IMAGE:               break;
-    case MC_WEATHER:             break;
     case MC_SLIDE:               slideRoutineRelease(); break;
     #endif
 
@@ -818,12 +808,10 @@ void releaseEffectResources(uint8_t aMode) {
 // ********************* ОСНОВНОЙ ЦИКЛ РЕЖИМОВ *******************
 
 static void nextMode() {
-  gameOverFlag = false;
   nextModeHandler();
 }
 
 static void prevMode() {
-  gameOverFlag = false;
   prevModeHandler();
 }
 
@@ -934,7 +922,7 @@ void setTimersForMode(uint8_t aMode) {
     // Эти режимы смотрятся (работают) только на максимальной скорости;
     if (aMode == MC_PAINTBALL || aMode == MC_SWIRL || aMode == MC_FLICKER || aMode == MC_PACIFICA || 
         aMode == MC_SHADOWS || aMode == MC_PRIZMATA || aMode == MC_FIRE2 ||
-        aMode == MC_WEATHER || aMode == MC_ARKANOID || aMode == MC_TETRIS || 
+         
         aMode == MC_PATTERNS || aMode == MC_STARS || aMode == MC_STARS2 || aMode == MC_IMAGE || aMode == MC_SLIDE ||
         aMode == MC_RAINBOW || aMode == MC_CYCLON || aMode == MC_PRIZMATA2 || aMode == MC_SHADOWS2 || aMode == MC_FIREWORKS
         ) {      
@@ -960,22 +948,12 @@ void setTimersForMode(uint8_t aMode) {
       } else
       if (aMode == MC_STARS2) {
         effectTimer.setInterval(map8(efSpeed,1,50));
-      } else
-      if (aMode == MC_TETRIS) {
-        effectTimer.setInterval(50);
-        gameTimer.setInterval(200 + 4 * efSpeed);
-      } else
-      if (aMode == MC_ARKANOID) {
-        effectTimer.setInterval(50);
-        gameTimer.setInterval(efSpeed);  
       } else {
         effectTimer.setInterval(10);
       }
-    } else if (aMode == MC_MAZE) {
-      effectTimer.setInterval(50 + 3 * efSpeed);              
-    }
-    else
+    } else {
       effectTimer.setInterval(efSpeed);
+    }
   } else if (aMode == MC_CLOCK || aMode == MC_FILL_COLOR) {
       effectTimer.setInterval(250);
   }
@@ -1009,7 +987,6 @@ void checkIdleState() {
     uint32_t ms = millis();
     if (((ms - autoplayTimer > autoplayTime) // таймер смены режима
            // при окончании игры не начинать ее снова
-           || (gameOverFlag && !vREPEAT_PLAY)
            #if (USE_SD == 1)
            // если файл с SD-карты проигрался до конца - сменить эффект
            || (thisMode == MC_SDCARD && play_file_finished)
@@ -1020,10 +997,6 @@ void checkIdleState() {
       if (
          (thisMode == MC_TEXT     && !fullTextFlag) ||   // Эффект "Бегущая строка" (показать IP адрес) не сменится на другой, пока вся строка не будет показана полностью
       // (showTextNow && !fullTextFlag)             ||   // Если нужно чтобы эффект не менялся, пока не пробежит вся строка оверлеем - раскомментировать эту строку
-         (thisMode == MC_MAZE     && !gameOverFlag) ||   // Лабиринт не меняем на другой эффект, пока игра не закончится (не выйдем из лабиринта)
-      // (thisMode == MC_SNAKE    && !gameOverFlag) ||   // Змейка долгая игра - не нужно дожидаться окончания, можно прервать
-         (thisMode == MC_TETRIS   && !gameOverFlag) ||   // Тетрис не меняем на другой эффект, пока игра не закончится (стакан не переполнится)
-      // (thisMode == MC_ARKANOID && !gameOverFlag) ||   // Арканоид долгая игра - не нужно дожидаться окончания, можно прервать
       // (showTextNow && (specialTextEffect >= 0))  ||   // Воспроизводится бегущая строка на фоне указанного эффекта
          (showTextNow)                                   // Воспроизводится бегущая строка - эффект не менять
          #if (USE_SD == 1)

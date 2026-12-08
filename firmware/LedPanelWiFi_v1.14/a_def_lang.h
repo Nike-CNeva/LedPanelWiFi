@@ -52,7 +52,7 @@
   static const char EFFECT_LIST[] PROGMEM =
     "Часы,Лампа,Снегопад,Кубик,Радуга,Пейнтбол,Огонь,The Matrix,Червячки,Звездопад,Конфетти," 
     "Цветной шум,Облака,Лава,Плазма,Бензин на воде,Павлин,Зебра,Шумящий лес,Морской прибой,Смена цвета," 
-    "Светлячки,Водоворот,Циклон,Мерцание,Северное сияние,Тени,Лабиринт,Змейка,Тетрис,Арканоид," 
+    "Светлячки,Водоворот,Циклон,Мерцание,Северное сияние,Тени,,,,," 
     "Палитра,Спектрум,Синусы,Вышиванка,Дождь,Камин,Стрелки,Узоры,Рубик,Звёзды,Штора,Трафик,Рассвет,Поток,Фейерверк,Полосы"
 
   // Эффекты Анимации, Погоды, Слайды и SD-карта могут быть отключены условиями USE_ANIMATION = 0 и USE_SD = 0
@@ -62,7 +62,11 @@
   // Тогда при получении списка WebUI пропустит пустые эффекты, но позиции останутся правильными и эффект "SD-карта" будет иметь ID=47, а не 44
   
   #if (USE_ANIMATION == 1)
+    "#if (USE_WEATHER == 1)
     ",Анимация,Погода,Слайды"
+  #else
+    ",Анимация,,Слайды"
+  #endif"
   #else  
     ",,,"
   #endif
@@ -112,7 +116,7 @@
   // Список названия анимаций. Анимации определены в файле 'animation.ino'
   #define LANG_IMAGE_LIST_DEF
   static const char LANG_IMAGE_LIST[] PROGMEM = 
-    "Сердце,Марио,Погода";
+    "Сердце,Марио";
 
   // Список названий узоров
   static const char LANG_PATTERNS_LIST[] PROGMEM = 
@@ -354,12 +358,16 @@
   static const char EFFECT_LIST[] PROGMEM =
     "Clock,Lamp,Showfall,Cube,Rainbow,Paintball,Fire,The Matrix,Worms,Starfall,Confetti,"
     "Color noise,Clouds,Lava,Plasma,Iridescent,Peacock,Zebra,Noisy forest,Sea surf,Color change,"
-    "Fireflies,Whirlpool,Cyclone,Flicker,Northern lights,Shadows,Maze,Snake,Tetris,Arkanoid,"
+    "Fireflies,Whirlpool,Cyclone,Flicker,Northern lights,Shadows,,,,,"
     "Palette,Spectrum,Sinuses,Embroidery,Rain,Fireplace,Arrows,Patterns,Rubic,Stars,"
     "Curtain,Traffic,Dawn,Stream,Fireworks,Stripes"
     
   #if (USE_ANIMATION == 1)
+    "#if (USE_WEATHER == 1)
     ",Animation,Weather,Slides"
+  #else
+    ",Animation,,Slides"
+  #endif"
   #else  
     ",,,"
   #endif
@@ -410,7 +418,7 @@
   // List of animation names. Animations are defined in file 'animation.ino'
   #define LANG_IMAGE_LIST_DEF
   static const char LANG_IMAGE_LIST[] PROGMEM = 
-    "Heart,Mario,Weather";
+    "Heart,Mario";
   
   // List names of Patterns effect
   static const char LANG_PATTERNS_LIST[] PROGMEM = 
@@ -652,12 +660,16 @@
   static const char EFFECT_LIST[] PROGMEM =
     "Reloj,Lámpara,Nevada,Cubo,Arco iris,Paintball,Fuego,The Matrix,Gusanos,Lluvia de estrellas,Confeti,"
     "Ruido de color,Nubes,Lava,Plasma,Arco iris,Pavo real,Cebra,Bosque ruidoso,Surf,Cambio de color,"
-    "Luciérnagas,Remolino,Ciclón,Parpadeo,Luces del Norte,Sombras,Laberinto,Serpiente,Tetris,Arkanoid,"
+    "Luciérnagas,Remolino,Ciclón,Parpadeo,Luces del Norte,Sombras,,,,,"
     "Paleta,Espectro,Senos,Vyshyvanka,Lluvia,Chimenea,Flechas,Patrones,Rubik,Estrellas,Cortina,Tráfico,"
     "Amanecer,Corriente,Fuegos art,Rayas"
   
   #if (USE_ANIMATION == 1)
+    "#if (USE_WEATHER == 1)
     ",Animación,Clima,Diapositivas"
+  #else
+    ",Animación,,Diapositivas"
+  #endif"
   #else
     ",,,"
   #endif
@@ -708,7 +720,7 @@
   // Lista de los nombres de animaciones. Las animaciones estan definidos en el archivo 'animation.ino'
   #define LANG_IMAGE_LIST_DEF
   static const char LANG_IMAGE_LIST[] PROGMEM = 
-    "Corazon,Mario,Tiempo";
+    "Corazon,Mario";
 
   // Lista de nombres de los patrones
   static const char LANG_PATTERNS_LIS[] PROGMEM = 
@@ -956,7 +968,7 @@
   static const char EFFECT_LIST[] PROGMEM =
   "Pulkstenis,Lampas,Sniegputenis,Kubs,Varavīksne,Peintbols,Ugunsgrēks,The Matrix,Tārpi,Zvaigžņu kritums,Confetti," 
   "Krāsu troksnis,Mākoņi,Lava,Plazma,Benzīns ūdenī,Pāvs,Zebra,Skaļš mežs,Jūras sērfošana,Krāsu maiņa," 
-  "Ugunspuķes,Virpulis,Ciklons,Mirgošana,Ziemeļblāzma,Ēnas,Labirints,Čūska,Tetris,Arkanoids," 
+  "Ugunspuķes,Virpulis,Ciklons,Mirgošana,Ziemeļblāzma,Ēnas,,,,," 
   "Palete,Spektrs,Sinusas,Vyshhyvanka,Lietus,Kamīns,Strēlītes,Raksti,Rubiks,Zvaigznes,Aizkars,Satiksme,Rītausma,Plūsma,Uguņošana,Svītras"
 
   // Animācijas, laikapstākļu, diapozitīvu un SD kartes efektus var atspējot ar nosacījumiem USE_ANIMATION = 0 un USE_SD = 0
@@ -965,7 +977,11 @@
   // Lai, atslēdzot, piemēram, “Animācija”, “Laikapstākļi”, “Slaidi”, netiktu veikta nobīde - trūkstošo efektu numerācija tiek nodota kā tukša virkne
   // Tad, iegūstot sarakstu, WebUI izlaidīs tukšos efektus, bet pozīcijas paliks pareizas, un efektam “SD karte” būs ID=47, nevis 44.
   #if (USE_ANIMATION == 1)
+  "#if (USE_WEATHER == 1)
   ",Animācija,Laikapstākļi,Slaidi"
+  #else
+  ",Animācija,,Slaidi"
+  #endif"
   #else 
   ",,,"
   #endif
@@ -1010,7 +1026,7 @@
   // Animācijas nosaukumu saraksts. Animācijas ir definētas failā 'animation.ino'.
   #define LANG_IMAGE_LIST_DEF
   static const char LANG_IMAGE_LIST[] PROGMEM = 
-  "Sirds,Mario,Laikapstākļi";
+  "Sirds,Mario";
 
   // Modeļu nosaukumu saraksts
   static const char LANG_PATTERNS_LIST[] PROGMEM = 
@@ -1254,7 +1270,7 @@
   static const char EFFECT_LIST[] PROGMEM = 
     "Zegar, Lampa, Opady śniegu, Kostka, Tęcza, Paintball, Ogień, Matrix, Robaki, Spadające gwiazdy, Konfetti," 
     "Kolorowy szum, Chmury, Lawa, Plazma, Benzyna na wodzie, Paw, Zebra, Szumiący Las, Fale morskie, Zmiana koloru," 
-    "Świetliki, Wir, Cyklon, Migotanie, Zorza polarna, Cienie, Labirynt, Wąż, Tetris, Arkanoid," 
+    "Świetliki, Wir, Cyklon, Migotanie, Zorza polarna, Cienie, ,,,," 
     "Paleta, Widmo, Sinusoida, Haftowana koszula, Deszcz, Kominek, Strzałki, Wzory, Rubik, Gwiazdy, Zasłona, Ruch uliczny, Świt, Strumień, Fajerwerki, Paski" 
 
   // Efekty Animacje, pogodę, slajdy i kartę SD można wyłączyć, spełniając warunki USE_ANIMATION = 0 i USE_SD = 0 
@@ -1264,7 +1280,11 @@
   // Wtedy przy odbieraniu listy WebUI pominie puste efekty, ale pozycje pozostaną poprawne, a efekt „Karta SD” będzie miał ID=47, a nie 44 
   
   #if (USE_ANIMATION == 1) 
-    ",Animacja,Pogoda,Slajdy" 
+    "#if (USE_WEATHER == 1)
+    ",Animacja,Pogoda,Slajdy"
+  #else
+    ",Animacja,,Slajdy"
+  #endif" 
   #else   
     ",,," 
   #endif 
@@ -1314,7 +1334,7 @@
   // Lista nazw animacji. Animacje są zdefiniowane w pliku 'animation.ino' 
   #define LANG_IMAGE_LIST_DEF 
   static const char LANG_IMAGE_LIST[] PROGMEM = 
-    "Serce,Mario,Pogoda"; 
+    "Serce,Mario"; 
 
   // Lista nazw wzorów 
   static const char LANG_PATTERNS_LIST[] PROGMEM = 

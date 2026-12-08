@@ -129,21 +129,6 @@
           </mat-tab>
         }
 
-        @if (isInitialized() && !isStreaming()) {
-        <mat-tab>
-            <ng-template mat-tab-label>
-              <mat-icon class="tab-icon" matTooltip="{{L.$('Игры ')}}">sports_esports</mat-icon>
-              <span>{{ L.$('Игры ') }}</span>
-            </ng-template>
-            <ng-template matTabContent>
-              @defer (on viewport) {
-                <app-tab-games></app-tab-games>
-              } @placeholder {
-                <div>{{ L.$('Игры ') }}</div>
-              }
-            </ng-template>
-          </mat-tab>
-        }
 
         <mat-tab>
           <ng-template mat-tab-label>
@@ -163,10 +148,10 @@
   }
 
   <div class="footer">
-    @if (managementService.state.power && commonService.error.length === 0 && commonService.info.length === 0 && socketService.isConnected && this.selectedTab != 7) {
+    @if (managementService.state.power && commonService.error.length === 0 && commonService.info.length === 0 && socketService.isConnected && this.selectedTab != 6) {
       <div class="version" (click)="showEffectInformation(2000)">{{managementService.state.version}}</div>
     }
-    @if (managementService.state.power && commonService.error.length === 0 && commonService.info.length === 0 && socketService.isConnected && this.selectedTab == 7) {
+    @if (managementService.state.power && commonService.error.length === 0 && commonService.info.length === 0 && socketService.isConnected && this.selectedTab == 6) {
       <div class="stats">{{getUptimeAndMemoryUsage()}}</div>
     }
     @if (managementService.state.power && commonService.error.length === 0 && commonService.info.length === 0 && !socketService.isConnected) {

@@ -11,7 +11,6 @@ import { LanguagesService } from './services/languages/languages.service';
 import { ManagementService} from './services/management/management.service';
 import { WebsocketService } from './services/websocket/websocket.service';
 import { TabSetupComponent } from './components/tabs/tab-setup/tab-setup.component';
-import { TabGamesComponent } from './components/tabs/tab-games/tab-games.component';
 import { TabDrawComponent } from './components/tabs/tab-draw/tab-draw.component';
 import { TabModesComponent } from './components/tabs/tab-modes/tab-modes.component';
 import { TabAlarmComponent } from './components/tabs/tab-alarm/tab-alarm.component';
@@ -37,7 +36,7 @@ export const customTooltipDefaults: MatTooltipDefaultOptions = {
     standalone: true,
     imports: [
       MatToolbarModule, MatIconModule, MatTooltipModule, MatSlideToggleModule, MatTabsModule,
-      TabEffectsComponent, TabTextsPanelComponent, TabClockComponent, TabAlarmComponent, TabModesComponent, TabDrawComponent, TabGamesComponent, TabSetupComponent
+      TabEffectsComponent, TabTextsPanelComponent, TabClockComponent, TabAlarmComponent, TabModesComponent, TabDrawComponent, TabSetupComponent
     ]
 })
 export class AppComponent extends Base implements OnInit, OnDestroy {

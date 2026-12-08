@@ -590,22 +590,12 @@ void saveDefaults() {
   // Специальные настройки отдельных эффектов
     
   putEffectTextOverlayUsage(MC_CLOCK, false); 
-  putEffectTextOverlayUsage(MC_MAZE, false);
-  putEffectTextOverlayUsage(MC_SNAKE, false);
-  putEffectTextOverlayUsage(MC_TETRIS, false);
-  putEffectTextOverlayUsage(MC_ARKANOID, false);
-  putEffectTextOverlayUsage(MC_WEATHER, false);
   putEffectTextOverlayUsage(MC_IMAGE, false);
   putEffectTextOverlayUsage(MC_SLIDE, false);
   putEffectTextOverlayUsage(MC_PRIZMATA2, false);
   putEffectTextOverlayUsage(MC_SHADOWS2, false);
 
   putEffectClockOverlayUsage(MC_CLOCK, false);
-  putEffectClockOverlayUsage(MC_MAZE, false);
-  putEffectClockOverlayUsage(MC_SNAKE, false);
-  putEffectClockOverlayUsage(MC_TETRIS, false);
-  putEffectClockOverlayUsage(MC_ARKANOID, false);
-  putEffectClockOverlayUsage(MC_WEATHER, false);
   putEffectClockOverlayUsage(MC_IMAGE, false);
   putEffectClockOverlayUsage(MC_SLIDE, false);
   putEffectClockOverlayUsage(MC_PRIZMATA2, false);
@@ -1941,9 +1931,11 @@ void loadEffectOrder() {
   // Если номер больше чем MAX_EFFECT - эффект не используется
   // Нсли используется - перевести ID эффекта в букву кодирования ID и поместить ее в позицию строки определяющей очередность воспроизведения эффекта
   String codes(IDX_LINE);
+  String names(EFFECT_LIST);
   char buffer[MAX_EFFECT + 1];
   memset(buffer,'\0',MAX_EFFECT + 1);
   for(int i = 0; i < MAX_EFFECT; i++) {
+    if (GetToken(names, i + 1, ',').length() == 0) continue;
     uint8_t order = getEffectOrder(i);
     if (order < MAX_EFFECT) {
       buffer[order] = codes[i];
@@ -2016,12 +2008,13 @@ void saveEffectOrder() {
   }
   
   String codes(IDX_LINE);
+  String names(EFFECT_LIST);
   
   // Теперь проставить индекс использования в соответствии с текущим содержимым effect_order
   for (uint8_t i = 0; i < effect_order.length(); i++) {
     char eff = effect_order[i];
     int16_t eff_idx = codes.indexOf(eff);
-    if (eff_idx >= 0 && eff_idx < MAX_EFFECT) {
+    if (eff_idx >= 0 && eff_idx < MAX_EFFECT && GetToken(names, eff_idx + 1, ',').length() > 0) {
       putEffectOrder((uint8_t)eff_idx, i);
     }
   }

@@ -1158,86 +1158,18 @@ void parsing() {
 
     case 3:
       if (intData[1] == 0) {
-        // Включить на устройстве демо-режим
+        // Вернуться в автоматический режим
         FastLED.clear();
         FastLEDshow();
         delay(50);
         setManualModeTo(false);
         set_CurrentSpecialMode(-1);
         nextMode();
-      } else
-      if (intData[1] == 1) {
-        // Игра "Лабиринт"
-        setManualModeTo(true);
-        setEffect(MC_MAZE);
-        // Установили игру в ручном режиме. Для игры в ручном режиме скорость таймера должна быть минимальна для 
-        // максимально быстрой реакции на кнопки. Обычное включение игры в демо-режиме будет использовать настроенный таймер скорости игры
-        effectTimer.setInterval(10);
-        gameDemo = false;
-        gamePaused = true;
-        set_CurrentSpecialMode(-1);          
-      } else
-      if (intData[1] == 2) {
-        // Игра "Змейка"
-        setManualModeTo(true);
-        setEffect(MC_SNAKE);
-        gameDemo = false;
-        gamePaused = true;
-        set_CurrentSpecialMode(-1);
-      } else
-      if (intData[1] == 3) {
-        // Игра "Тетрис"
-        setManualModeTo(true);
-        setEffect(MC_TETRIS);
-        gameDemo = false;
-        gamePaused = true;
-        set_CurrentSpecialMode(-1);
-      } else
-      if (intData[1] == 4) {
-        // Игра "Арканоид"
-        setManualModeTo(true);
-        setEffect(MC_ARKANOID);
-        gameDemo = false;
-        gamePaused = true;
-        set_CurrentSpecialMode(-1);
-      } else
-      if (intData[1] == 10) {
-        // кнопка вверх
-        buttons = 0;
-        gamePaused = false;
-      } else
-      if (intData[1] == 11) {
-        // кнопка вправо
-        buttons = 1;
-        gamePaused = false;
-      } else
-      if (intData[1] == 12) {
-        // кнопка вниз
-        buttons = 2;
-        gamePaused = false;
-      } else
-      if (intData[1] == 13) {
-        // кнопка влево
-        buttons = 3;
-        gamePaused = false;
-      } else
-      if (intData[1] == 14) {
-        // кнопка влево
-        buttons = 5;
-        gamePaused = false;
-      } else
-      if (intData[1] == 15) {
-        // кнопка влево
-        set_GameButtonSpeed(intData[2]);
-        gamePaused = false;
-      }
-      else {
+      } else {
         err = true;
         notifyUnknownCommand(incomeBuffer);
-      }        
-              
+      }
       break;
-
     // ----------------------------------------------------
     // 4 - яркость - 
     //  $4 0 value   установить текущий уровень общей яркости / яркости ночных часов
@@ -5263,7 +5195,6 @@ void resetModes() {
 
 void resetModesExt() {
   resetModes();
-  gamePaused = false;
   set_isAlarming(false); 
   set_isPlayAlarmSound(false);
   set_manualMode(false);
@@ -5297,8 +5228,6 @@ void setEffect(uint8_t eff) {
     autoplayTimer = millis();
   }
 
-  gameDemo = true;
-  gamePaused = false;
 
   char eff_char = String(IDX_LINE)[eff];
   int8_t eff_idx = effect_order.indexOf(eff_char);

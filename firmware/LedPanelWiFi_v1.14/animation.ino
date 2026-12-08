@@ -79,12 +79,10 @@ uint8_t* use_animations;             // Массив с индексами до�
 
 #include "heart.h"                   // Сердце
 #include "mario.h"                   // Марио
-#include "weather.h"                 // Картинки погоды
 
 const animation_t animations[] = {
   animation_heart,                   // Сердце -- не удалять!!! Эта анимация имеет размер 8x8 и отображается для ВСЕХ размеров матриц. Должна быть всегда самой первой в списке !!!
-  animation_mario,                   // Марио
-  animation_weather                  // Картинки погоды 
+  animation_mario                   // Марио
 };
 
 // Список картинок, доступных для отрисовки в эффекте "Анимация"

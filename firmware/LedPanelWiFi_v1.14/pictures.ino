@@ -100,76 +100,31 @@ void initializePictures() {
     
   }
 
-  // Шаг 5. Если ни одного слайда нигде не найдена - слайды будут формироваться из внктренних кадров анимации "Погода"
-  //        Усли хоть что-то найдено в папках файловой системы или на SD-карте - будем использовать найденную анимацию для эффекта "Слайды"
-  if (pictureList.length() == 0) {  
-    // Если подходящих картинок не найдено - будем брать картинки 16x16 - фреймы из эффекта "Погода" 
+  // Если пользовательские картинки не найдены - эффект "Слайды" передаст управление эффекту "Анимация".
+  if (pictureList.length() == 0) {
     pictureStorage.clear();
-    pictureWidth = 16;
-    pictureHeight = 16;
-    // Найти анимацию "Погода", посчитать сколько фреймов в анимации (макс MAX_FRAMES_COUNT)
-    tokenCount = CountTokens(IMAGE_LIST, ',');
-    for (int i = 0; i < tokenCount; i++) {
-      String animName(GetToken(IMAGE_LIST, i + 1, ','));
-      if (animName == "Погода") {        
-        weatherIndex = i;
-        animation_t weather = animations[weatherIndex];
-        pictureWidth  = weather.frame_width;
-        pictureHeight = weather.frame_height;        
-        for (int j = 0; j < MAX_FRAMES_COUNT; j++) {
-          if (weather.frames[j] == NULL) break;
-          pictureIndexMax = j + 1;
-        }
-        break;
-      }
-    }
-    
-    if (pictureIndexMax == 0) {
-      DEBUGLN(F("Слайды не найдены"));  
-    } else {
-      DEBUGLN(F("Слайды не найдены. Будут использованы картинки эффекта 'Погода'"));  
-    }
-    
+    pictureIndexMax = 0;
+    DEBUGLN(F("Слайды не найдены"));
   } else {
-    
-    // Печатаем список найденных файлов картинок
     pictureIndexMax = CountTokens(pictureList, ',');
     DEBUG(F("Найдено ")); DEBUG(pictureIndexMax); DEBUG(F(" слайд(oв) размером ")); DEBUG(pictureWidth); DEBUG('x'); DEBUG(pictureHeight); DEBUGLN(':');
     for (int i = 0; i < pictureIndexMax; i++) {
-      DEBUG("   "); DEBUG(GetToken(pictureList, i + 1, ',')); DEBUGLN(".p");  
+      DEBUG("   "); DEBUG(GetToken(pictureList, i + 1, ',')); DEBUGLN(".p");
     }
   }
-  
   DEBUGLN();
 }
 
 bool getNextSlide() {
-  bool res = true;
+  if (pictureIndexMax == 0 || pictureList.length() == 0 || pictureStorage.length() == 0) return false;
   pictureIndex = random8(0, pictureIndexMax);
+  String picFile(GetToken(pictureList, pictureIndex + 1, ','));
+  picFile += ".p";
+  DEBUG(F("Загрузка слайда '")); DEBUG(picFile); DEBUGLN("'");
+  String file('/'); file += pictureWidth; file += 'p'; file += pictureHeight; file += '/'; file += picFile;
+  String error = openImage(pictureStorage, file, picture, true, pWIDTH, pHEIGHT);
+  return error.length() == 0;
 
-  if (pictureStorage.length() == 0) {
-    // Работаем с фреймами из эффекта "Погода", т.к не нашли картинок в файловой системе
-    animation_t weather = animations[weatherIndex];
-    const uint16_t *frame = weather.frames[pictureIndex];
-    // Читаем фрейм из анимации "Погода". Фрейм сохранен в виде 16-битных цветов RGB565 - нужно привести к 24-битному RGB888
-    for (int y = 0; y < weather.frame_height; y++) {
-      for (int x = 0; x < weather.frame_width; x++) {
-        uint16_t clr = (pgm_read_word(&(frame[x + (weather.frame_height - y - 1) * weather.frame_width])));
-        CRGB color = gammaCorrection(expandColor(clr));
-        picture[x + y * weather.frame_width] = color;
-      }
-    }      
-  } else {
-    // Загрузка картинки из файла. В файле цвета уже в 24-битном формате RGB888 - расширения не требуют
-    String picFile(GetToken(pictureList, pictureIndex + 1, ',')); picFile += ".p";      
-    DEBUG(F("Загрузка слайда '")); DEBUG(picFile); DEBUGLN("'");      
-    String file('/'); file += pictureWidth; file += 'p'; file += pictureHeight; file += '/'; file += picFile;
-    String error = openImage(pictureStorage, file, picture, true, pWIDTH, pHEIGHT);
-    // Была ошибка при загрузке файла?
-    res = error.length() == 0;
-  }
-
-  return res;
 }
 
 void DrawSlide() {

@@ -17,8 +17,7 @@ export interface IStateModel {
   supportAlarmPower: boolean;      // PZ1 - устройство поддерживает линию управления питанием по включению будильника USE_ALARM
   supportAuxPower: boolean;        // PZ2 - устройство поддерживает дополнительную линию управления питанием USE_AUX
   brightness: number;              // BR - Текущая яркость
-  game_speed: number;              // SE - Текущая скорость эффекта (игры)
-  game_button_speed: number;       // BS - Текущая скорость повтора нажатия кнопки (игры)
+  game_speed: number;              // SE - Текущая скорость эффекта
   power: boolean;                  // PS - состояние питания: вкл/выкл
   isAutomatic: boolean;            // DM - состояние "автоматическая смена эффектов"
   isRandom: boolean;               // RM - состояние "выбор случайного эффекта"
@@ -210,7 +209,6 @@ export class StateModel implements IStateModel {
   public supportAuxPower = false;
   public brightness = 25;
   public game_speed = 127;
-  public game_button_speed = 50;
   public power = false;
   public isAutomatic = false;
   public isRandom = false;
@@ -414,7 +412,6 @@ export class StateModel implements IStateModel {
       case 'PZ1':  return this.supportAlarmPower;
       case 'PZ2':  return this.supportAuxPower;
       case 'BR':   return this.brightness;
-      case 'BS':   return this.game_button_speed;
       case 'SE':   return this.game_speed;
       case 'PS':   return this.power;
       case 'SM':   return this.special_effect;
@@ -584,7 +581,6 @@ export class StateModel implements IStateModel {
       case 'PZ1':  this.supportAlarmPower = Number(value) === 1;                  break;
       case 'PZ2':  this.supportAuxPower = Number(value) === 1;                    break;
       case 'BR':   this.brightness = Number(value);                               break;
-      case 'BS':   this.game_button_speed = Number(value);                        break;
       case 'SE':   this.game_speed = Number(value);                               break;
       case 'PS':   this.power = Number(value) === 1;                              break;
       case 'SM':   this.special_effect = Number(value);                           break;
@@ -806,25 +802,6 @@ export class StateModel implements IStateModel {
     return this.special_effect === 3;
   }
 
-  isGameRunning(): boolean {
-    return this.isGameMaze() || this.isGameTetris() || this.isGameSnake() || this.isGameArkanoid();
-  }
-
-  isGameMaze(): boolean {
-    return this.effect === 27;    // MC_MAZE
-  }
-
-  isGameTetris(): boolean {
-    return this.effect === 29;    // MC_TETRIS
-  }
-
-  isGameArkanoid(): boolean {
-    return this.effect === 30;    // MC_ARKANOID
-  }
-
-  isGameSnake(): boolean {
-    return this.effect === 28;    // MC_SNAKE
-  }
 
   isDrawingActive(): boolean {
     return this.effect === 123 || this.effect === 124;  // MC_DRAW || MC_LOADIMAGE
