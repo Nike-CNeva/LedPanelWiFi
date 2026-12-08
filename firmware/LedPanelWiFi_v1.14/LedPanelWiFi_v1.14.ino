@@ -351,6 +351,14 @@
 #include "a_def_soft.h"     // Определение параметров эффектов, переменных программы и т.п.
 #include "timeProcessor.h"  // Класс менеджмента времени (NTP, работа с временем)
 
+#if defined(ESP8266) && (USE_OTA == 1)
+static const size_t WEB_OTA_MAX_SIZE = 950 * 1024;
+static bool webOtaUploadFailed = false;
+static size_t webOtaBytes = 0;
+Ticker webOtaRestartTicker;
+#endif
+
+
 void setup() {
   #if defined(ESP8266)
     ESP.wdtEnable(WDTO_8S);
@@ -1025,6 +1033,46 @@ void setup() {
         }
       }
     });
+
+
+  // Web OTA: отдельный endpoint для обновления только firmware.bin.
+  // LittleFS не затрагивается. Авторизация отключена для доверенной локальной сети.
+  #if defined(ESP8266) && (USE_OTA == 1)
+  server.on("/update", HTTP_POST,
+    [](AsyncWebServerRequest * request) {
+      if (webOtaUploadFailed || webOtaBytes == 0) {
+        request->send(400, "text/plain", "Firmware update failed");
+        return;
+      }
+      request->send(200, "text/plain", "Firmware update successful. Rebooting...");
+      webOtaRestartTicker.once_ms(1500, []() { ESP.restart(); });
+    },
+    [](AsyncWebServerRequest * request, String filename, size_t index, uint8_t *data, size_t len, bool final) {
+      if (!index) {
+        webOtaUploadFailed = false;
+        webOtaBytes = 0;
+        if (!filename.endsWith(".bin") || !Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) {
+          webOtaUploadFailed = true;
+        }
+      }
+
+      if (!webOtaUploadFailed) {
+        if (webOtaBytes + len > WEB_OTA_MAX_SIZE || Update.write(data, len) != len) {
+          webOtaUploadFailed = true;
+          Update.abort();
+        } else {
+          webOtaBytes += len;
+        }
+      }
+
+      if (final && !webOtaUploadFailed && !Update.end(true)) {
+        webOtaUploadFailed = true;
+      }
+      if (final && webOtaUploadFailed) {
+        Update.abort();
+      }
+    });
+  #endif
 
   DefaultHeaders::Instance().addHeader("Access-Control-Allow-Origin", "*");
   
