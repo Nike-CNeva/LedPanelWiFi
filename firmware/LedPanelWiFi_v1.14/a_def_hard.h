@@ -638,6 +638,8 @@
 #if defined(ESP8266)
   #include <ESP8266WiFi.h>
   #include <ESP8266mDNS.h>
+  #include <Updater.h>             // Web OTA обновление прошивки
+  #include <Ticker.h>               // Отложенная перезагрузка после Web OTA
 #endif
 
 #if defined(ESP32)
