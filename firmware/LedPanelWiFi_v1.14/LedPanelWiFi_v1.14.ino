@@ -1065,7 +1065,7 @@ void setup() {
       if (!webOtaUploadFailed) {
         if (webOtaBytes + len > WEB_OTA_MAX_SIZE || Update.write(data, len) != len) {
           webOtaUploadFailed = true;
-          Update.abort();
+          Update.end(false);
         } else {
           webOtaBytes += len;
         }
@@ -1075,7 +1075,7 @@ void setup() {
         webOtaUploadFailed = true;
       }
       if (final && webOtaUploadFailed) {
-        Update.abort();
+        Update.end(false);
       }
     });
   #endif
