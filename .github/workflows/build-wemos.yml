@@ -1,5 +1,8 @@
 name: Build Wemos D1 mini firmware
 
+concurrency:
+  group: wemos-build-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches:
@@ -45,18 +48,6 @@ jobs:
 
       - name: Package Web UI for LittleFS
         run: python tools/package_web.py
-
-      - name: Commit generated Web UI assets
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add firmware/LedPanelWiFi_v1.14/data/web
-          if git diff --cached --quiet; then
-            :
-          else
-            git commit -m "Build Web UI assets"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
 
       - name: Install PlatformIO
         run: python -m pip install platformio==6.1.18
