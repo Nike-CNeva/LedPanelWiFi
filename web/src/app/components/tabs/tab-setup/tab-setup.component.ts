@@ -11,6 +11,7 @@ import { TabNetworkComponent } from '../tab-network/tab-network.component';
 import { TabSynchComponent } from '../tab-synch/tab-synch.component';
 import { TabWiringComponent } from '../tab-wiring/tab-wiring.component';
 import { TabMatrixComponent } from '../tab-matrix/tab-matrix.component';
+import { TabOtaComponent } from '../tab-ota/tab-ota.component';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -33,6 +34,7 @@ import {TabAlarmComponent} from "../tab-alarm/tab-alarm.component";
     TabNetworkComponent,
     TabOtherComponent,
     TabLayoutComponent,
+    TabOtaComponent,
   ],
 })
 export class TabSetupComponent extends Base implements OnInit, OnDestroy {
