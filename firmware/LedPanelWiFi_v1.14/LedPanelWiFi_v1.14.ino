@@ -356,6 +356,10 @@ static const size_t WEB_OTA_MAX_SIZE = 950 * 1024;
 static bool webOtaUploadFailed = false;
 static size_t webOtaBytes = 0;
 static AsyncWebServerRequest *webOtaRequest = nullptr;
+static bool webOtaFsFailed = false;
+static size_t webOtaFsBytes = 0;
+static size_t webOtaFsExpected = 0;
+static AsyncWebServerRequest *webOtaFsRequest = nullptr;
 Ticker webOtaRestartTicker;
 #endif
 
@@ -1035,6 +1039,48 @@ void setup() {
       }
     });
 
+
+  // Web OTA: обновление LittleFS отдельным RAW POST. contentLength() равен размеру файла.
+  #if defined(ESP8266) && (USE_OTA == 1)
+  server.on("/updatefs", HTTP_POST,
+    [](AsyncWebServerRequest * request) {
+      if (webOtaFsRequest != request || webOtaFsFailed || webOtaFsBytes == 0 ||
+          webOtaFsBytes != webOtaFsExpected) {
+        if (webOtaFsRequest == request) webOtaFsRequest = nullptr;
+        request->send(400, "text/plain", "LittleFS update failed");
+        return;
+      }
+      webOtaFsRequest = nullptr;
+      request->send(200, "text/plain", "LittleFS update successful. Rebooting...");
+      webOtaRestartTicker.once_ms(1500, []() { ESP.restart(); });
+    }, nullptr,
+    [](AsyncWebServerRequest * request, uint8_t *data, size_t len, size_t index, size_t total) {
+      if (!index) {
+        webOtaFsRequest = request;
+        webOtaFsFailed = false;
+        webOtaFsBytes = 0;
+        webOtaFsExpected = total;
+        const AsyncWebHeader *fileHeader = request->getHeader("X-Filename");
+        const bool validName = fileHeader && fileHeader->value().equalsIgnoreCase("littlefs.bin");
+        if (!validName || total == 0 || total > 2 * 1024 * 1024) {
+          webOtaFsFailed = true;
+        } else {
+          LittleFS.end();
+          if (!Update.begin(total, U_FS)) webOtaFsFailed = true;
+        }
+      }
+      if (!webOtaFsFailed) {
+        if (webOtaFsBytes + len > webOtaFsExpected || Update.write(data, len) != len) {
+          webOtaFsFailed = true;
+          Update.end(false);
+        } else {
+          webOtaFsBytes += len;
+        }
+      }
+      if (index + len == total && !webOtaFsFailed && !Update.end(true)) webOtaFsFailed = true;
+      if (webOtaFsFailed && index + len == total) Update.end(false);
+    });
+  #endif
 
   // Web OTA: отдельный endpoint для обновления только firmware.bin.
   // LittleFS не затрагивается. Авторизация отключена для доверенной локальной сети.
