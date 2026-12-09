@@ -950,6 +950,12 @@ void setup() {
     .setDefaultFile("index.html")
     .setCacheControl("public, max-age=3600, must-revalidate");  // 1 hr for caching, then revalidate based on etag/IMS headers
 
+  #if defined(ESP8266) && (USE_OTA == 1)
+  server.on("/ota", HTTP_GET, [](AsyncWebServerRequest * request) {
+    request->send_P(200, "text/html; charset=utf-8", PGota_page);
+  });
+  #endif
+
   server.onNotFound(handleNotFound);
 
   // preflight cors check
