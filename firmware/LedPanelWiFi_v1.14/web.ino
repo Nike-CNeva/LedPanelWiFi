@@ -16,38 +16,6 @@ section .box.box2 h2 {color:#fff;}
 )===";
 
 
-static const char PGota_page[] PROGMEM = R"OTA(
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Обновление Wi‑Fi панели</title><style>
-body{font:16px Arial,sans-serif;max-width:680px;margin:32px auto;padding:0 16px;color:#222}
-section{border:1px solid #ccc;border-radius:10px;padding:18px;margin:18px 0}
-button{padding:10px 16px;margin-top:12px}progress{width:100%;height:18px}
-.status{white-space:pre-wrap;margin-top:10px;color:#174}
-small{color:#555}
-</style></head><body><h2>Обновление Wi‑Fi панели</h2>
-<p>Загружайте файлы по одному. Не отключайте питание во время обновления.</p>
-<section><h3>1. Прошивка</h3><p><small>Файл firmware.bin — обновляет программу контроллера.</small></p>
-<form id="fw" method="POST" action="/update" enctype="multipart/form-data">
-<input type="file" name="firmware" accept=".bin" required><br><button type="submit">Обновить прошивку</button></form>
-<p id="fwmsg" class="status"></p></section>
-<section><h3>2. Файловая система</h3><p><small>Файл littlefs.bin — обновляет веб-интерфейс и файлы LittleFS.</small></p>
-<input id="fsfile" type="file" accept=".bin"><br><button id="fsbtn" type="button">Обновить LittleFS</button>
-<progress id="progress" max="100" value="0"></progress><p id="fsmsg" class="status"></p></section>
-<script>
-const fw=document.getElementById('fw');
-fw.addEventListener('submit',e=>{const f=fw.querySelector('input[type=file]').files[0];if(!f||f.name.toLowerCase()!=='firmware.bin'){e.preventDefault();document.getElementById('fwmsg').textContent='Выберите файл firmware.bin';return;}document.getElementById('fwmsg').textContent='Загрузка прошивки… Контроллер перезапустится после завершения.';});
-document.getElementById('fsbtn').addEventListener('click',()=>{
- const f=document.getElementById('fsfile').files[0], msg=document.getElementById('fsmsg'), p=document.getElementById('progress');
- if(!f||f.name.toLowerCase()!=='littlefs.bin'){msg.textContent='Выберите файл littlefs.bin';return;}
- const x=new XMLHttpRequest();x.open('POST','/updatefs');x.setRequestHeader('X-Filename',f.name);
- x.upload.onprogress=e=>{if(e.lengthComputable)p.value=Math.round(e.loaded/e.total*100);};
- x.onload=()=>{msg.textContent=x.status===200?x.responseText:'Ошибка: '+x.status+' '+x.responseText;};
- x.onerror=()=>{msg.textContent='Ошибка соединения. Проверьте контроллер и питание.';};
- msg.textContent='Загрузка LittleFS…';p.value=0;x.send(f);
-});
-</script></body></html>
-)OTA";
-
 void handleNotActive(AsyncWebServerRequest *request) {
   request->send_P(200, F("text/html"), PGindex_page);
 }
