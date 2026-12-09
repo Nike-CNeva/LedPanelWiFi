@@ -642,7 +642,7 @@ void FastLEDshow() {
   #if defined(ESP8266)
     // Не ставить новый кадр в очередь, если WebSocket-клиент не успевает принять предыдущие.
     // Для предпросмотра важнее свежий кадр, чем доставка каждого промежуточного.
-    if (previewWs.count() > 0 && previewWs.availableForWriteAll()) {
+    if (previewWs.count() > 0) {
       static uint32_t lastPreviewFrame = 0;
       const uint32_t now = millis();
       if ((uint32_t)(now - lastPreviewFrame) >= 100) { // максимум 10 кадров/с
