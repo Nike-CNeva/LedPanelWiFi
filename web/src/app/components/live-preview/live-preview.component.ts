@@ -12,6 +12,12 @@ export class LivePreviewComponent implements OnDestroy {
   enabled = false;
   status = 'Предпросмотр выключен';
 
+  // Осветление только экранного предпросмотра: данные и яркость физических LED не меняются.
+  private readonly previewGamma = Uint8Array.from(
+    { length: 256 },
+    (_, value) => Math.round(255 * Math.pow(value / 255, 0.72))
+  );
+
   private socket: WebSocket | null = null;
   private latestFrame: Uint8Array | null = null;
   private renderRequest = 0;
@@ -94,9 +100,9 @@ export class LivePreviewComponent implements OnDestroy {
     let offset = 0;
     for (let y = 0; y < 12; y++) {
       for (let x = 0; x < 16; x++) {
-        const red = frame[offset++];
-        const green = frame[offset++];
-        const blue = frame[offset++];
+        const red = this.previewGamma[frame[offset++]];
+        const green = this.previewGamma[frame[offset++]];
+        const blue = this.previewGamma[frame[offset++]];
         context.fillStyle = `rgb(${red} ${green} ${blue})`;
         context.beginPath();
         context.arc(margin + x * cell + cell / 2, margin + y * cell + cell / 2, radius, 0, Math.PI * 2);
