@@ -12,6 +12,7 @@ import {AppErrorStateMatcher, isNullOrUndefined, isNullOrUndefinedOrEmpty, range
 import { FormControl, Validators, FormsModule, ReactiveFormsModule } from "@angular/forms";
 import { CdkDragDrop, moveItemInArray, transferArrayItem, CdkDropListGroup, CdkDropList, CdkDrag } from "@angular/cdk/drag-drop";
 import { EffectComponent } from '../../effect/effect.component';
+import { LivePreviewComponent } from '../../live-preview/live-preview.component';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -43,6 +44,7 @@ import {Base} from "../../base.class";
         MatIconModule,
         MatTabsModule,
         EffectComponent,
+        LivePreviewComponent,
         CdkDropListGroup,
         CdkDropList,
         CdkDrag,
