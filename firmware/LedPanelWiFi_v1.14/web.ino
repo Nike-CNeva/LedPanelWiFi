@@ -148,6 +148,9 @@ void onEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType 
 void initWebSocket() {
   ws.onEvent(onEvent);
   server.addHandler(&ws);
+
+  // Отдельный канал предпросмотра: не смешиваем бинарные кадры с JSON-протоколом управления.
+  server.addHandler(&previewWs);
 }
 
 void SendWeb(const String& message, const String& topic) {
