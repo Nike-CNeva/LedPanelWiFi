@@ -1,0 +1,16 @@
+<section class="live-preview">
+  <div class="preview-header">
+    <div class="preview-title">
+      <strong>Предпросмотр матрицы</strong>
+      <span>16 × 12 · изображение с реальных светодиодов</span>
+    </div>
+    <button type="button" class="preview-toggle" (click)="togglePreview()">
+      {{ enabled ? 'Остановить' : 'Показать' }}
+    </button>
+  </div>
+
+  <div class="preview-screen" [hidden]="!enabled">
+    <canvas #canvas width="340" height="260" aria-label="Текущий кадр LED-матрицы"></canvas>
+  </div>
+  <div class="preview-status" aria-live="polite">{{ status }}</div>
+</section>
