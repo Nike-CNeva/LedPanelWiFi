@@ -1136,6 +1136,8 @@ void setup() {
     });
   #endif
 
+  #endif
+
   #if (USE_E131 == 1)
     InitializeE131();
   #endif
