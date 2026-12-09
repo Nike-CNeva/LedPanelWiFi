@@ -1228,6 +1228,7 @@ void loop() {
   #endif
 
   ws.cleanupClients();
+  previewWs.cleanupClients();
 
   #if (USE_MP3 == 1)
     dfPlayer.loop();
