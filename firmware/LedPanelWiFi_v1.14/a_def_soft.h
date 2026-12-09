@@ -395,6 +395,7 @@ static const char DATA_WEB[] PROGMEM = "/web/a";  // префикс директ
 
 AsyncWebServer server(80);                  // Web-сервер для управления через браузер
 AsyncWebSocket ws("/ws");                   // Web-socket для коммуникации с Web-приложением
+AsyncWebSocket previewWs("/preview");       // Отдельный бинарный канал кадров предпросмотра
 
 bool     web_ok = false;                    // Флаг - папка web найдена, значит, скорее всего WebUI загружена в файловую систему
 int8_t   web_client_count = 0;              // Количество подключенных Web-клиентов;
