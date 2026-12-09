@@ -15,13 +15,15 @@ export class LivePreviewComponent implements OnDestroy {
   // Осветление только экранного предпросмотра: данные и яркость физических LED не меняются.
   private readonly previewGamma = Uint8Array.from(
     { length: 256 },
-    (_, value) => Math.round(255 * Math.pow(value / 255, 0.72))
+    (_, value) => Math.round(255 * Math.pow(value / 255, 0.5))
   );
 
   private socket: WebSocket | null = null;
   private latestFrame: Uint8Array | null = null;
   private renderRequest = 0;
   private gotFirstFrame = false;
+  private reconnectTimer: number | null = null;
+  private frameWatchdog: number | null = null;
 
   constructor(private zone: NgZone) {}
 
@@ -37,6 +39,7 @@ export class LivePreviewComponent implements OnDestroy {
   }
 
   private connect(): void {
+    if (this.socket && (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING)) return;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(`${protocol}//${window.location.host}/preview`);
     socket.binaryType = 'arraybuffer';
@@ -45,6 +48,7 @@ export class LivePreviewComponent implements OnDestroy {
 
     this.zone.runOutsideAngular(() => {
       socket.onopen = () => {
+        this.armFrameWatchdog(socket);
         this.zone.run(() => {
           if (this.enabled) this.status = 'Соединение установлено, ожидание кадра...';
         });
@@ -53,6 +57,7 @@ export class LivePreviewComponent implements OnDestroy {
       socket.onmessage = (event: MessageEvent) => {
         if (!(event.data instanceof ArrayBuffer) || event.data.byteLength !== 16 * 12 * 3) return;
         this.latestFrame = new Uint8Array(event.data);
+        this.armFrameWatchdog(socket);
 
         if (!this.gotFirstFrame) {
           this.gotFirstFrame = true;
@@ -74,11 +79,36 @@ export class LivePreviewComponent implements OnDestroy {
       };
 
       socket.onclose = () => {
+        if (this.socket === socket) this.socket = null;
+        if (this.frameWatchdog !== null) {
+          window.clearTimeout(this.frameWatchdog);
+          this.frameWatchdog = null;
+        }
         this.zone.run(() => {
-          if (this.enabled) this.status = 'Канал предпросмотра отключён';
+          if (this.enabled) this.status = 'Связь потеряна, переподключение...';
         });
+        this.scheduleReconnect();
       };
     });
+  }
+
+  private armFrameWatchdog(socket: WebSocket): void {
+    if (this.frameWatchdog !== null) window.clearTimeout(this.frameWatchdog);
+    this.frameWatchdog = window.setTimeout(() => {
+      this.frameWatchdog = null;
+      if (this.enabled && this.socket === socket && socket.readyState === WebSocket.OPEN) {
+        this.zone.run(() => this.status = 'Кадры не поступают, восстанавливаю связь...');
+        socket.close();
+      }
+    }, 2500);
+  }
+
+  private scheduleReconnect(): void {
+    if (!this.enabled || this.reconnectTimer !== null) return;
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.enabled) this.connect();
+    }, 1000);
   }
 
   private renderLatestFrame(): void {
@@ -116,6 +146,15 @@ export class LivePreviewComponent implements OnDestroy {
     this.status = 'Предпросмотр выключен';
     this.latestFrame = null;
     this.gotFirstFrame = false;
+
+    if (this.reconnectTimer !== null) {
+      window.clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.frameWatchdog !== null) {
+      window.clearTimeout(this.frameWatchdog);
+      this.frameWatchdog = null;
+    }
 
     if (this.renderRequest) {
       cancelAnimationFrame(this.renderRequest);
