@@ -1136,14 +1136,6 @@ void setup() {
     });
   #endif
 
-  DefaultHeaders::Instance().addHeader("Access-Control-Allow-Origin", "*");
-  
-  server.begin();
-  
-  if (spiffs_ok) {
-    DEBUGLN(F("HTTP server started"));  
-  }
-
   #if (USE_E131 == 1)
     InitializeE131();
   #endif
