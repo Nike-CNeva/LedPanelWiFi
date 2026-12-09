@@ -949,10 +949,6 @@ void setup() {
   connectToNetwork();
 
   // Обработчики событий web-сервера
-  server.serveStatic("/", LittleFS, BASE_WEB)
-    .setDefaultFile("index.html")
-    .setCacheControl("public, max-age=3600, must-revalidate");  // 1 hr for caching, then revalidate based on etag/IMS headers
-
   #if defined(ESP8266) && (USE_OTA == 1)
   server.on("/ota", HTTP_GET, [](AsyncWebServerRequest * request) {
     static const char PGota_page[] PROGMEM = R"OTA(
@@ -989,6 +985,11 @@ document.getElementById('fsbtn').addEventListener('click',()=>{
     request->send_P(200, "text/html; charset=utf-8", PGota_page);
   });
   #endif
+
+  // Static fallback must be registered after explicit routes such as /ota.
+  server.serveStatic("/", LittleFS, BASE_WEB)
+    .setDefaultFile("index.html")
+    .setCacheControl("public, max-age=3600, must-revalidate");  // 1 hr for caching, then revalidate based on etag/IMS headers
 
   server.onNotFound(handleNotFound);
 
@@ -1105,6 +1106,8 @@ document.getElementById('fsbtn').addEventListener('click',()=>{
         if (!validName || total == 0 || total > 2 * 1024 * 1024) {
           webOtaFsFailed = true;
         } else {
+          // Updater is called from ESPAsyncWebServer callbacks on ESP8266.
+          Update.runAsync(true);
           LittleFS.end();
           if (!Update.begin(total, U_FS)) webOtaFsFailed = true;
         }
@@ -1143,6 +1146,8 @@ document.getElementById('fsbtn').addEventListener('click',()=>{
         webOtaBytes = 0;
         const size_t freeSketchSpace = ESP.getFreeSketchSpace();
         const size_t maxSketchSpace = freeSketchSpace > 0x1000 ? (freeSketchSpace - 0x1000) & 0xFFFFF000 : 0;
+        // Updater runs inside an ESPAsyncWebServer upload callback.
+        Update.runAsync(true);
         if (!filename.equalsIgnoreCase("firmware.bin") || maxSketchSpace == 0 || !Update.begin(maxSketchSpace, U_FLASH)) {
           webOtaUploadFailed = true;
         }
