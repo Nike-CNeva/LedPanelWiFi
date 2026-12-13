@@ -656,7 +656,7 @@ void FastLEDshow() {
     if (previewWs.count() > 0) {
       static uint32_t lastPreviewFrame = 0;
       const uint32_t now = millis();
-      if ((uint32_t)(now - lastPreviewFrame) >= 100) { // максимум 10 кадров/с
+      if ((uint32_t)(now - lastPreviewFrame) >= 200) { // максимум 5 кадров/с
         lastPreviewFrame = now;
 
         // Первая версия рассчитана на фактическую матрицу Wemos 16x12 / 192 LED.
