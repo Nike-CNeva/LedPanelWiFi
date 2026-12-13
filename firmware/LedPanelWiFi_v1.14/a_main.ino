@@ -5445,7 +5445,6 @@ void turnOn() {
 void setImmediateText(const String& str) {
   // Запустить введенную строку как самостоятельный режим на черном фоне.
   currentText = str;
-  immediateTextMode = true;
   showTextNow = false;
   ignoreTextOverlaySettingforEffect = false;
   fullTextFlag = false;
@@ -5453,6 +5452,7 @@ void setImmediateText(const String& str) {
   textLastTime = 0;
   setManualModeTo(true);
   set_thisMode(MC_TEXT);
+  immediateTextMode = true;
   setTimersForMode(thisMode);
   FastLED.clear();
   #if (USE_E131 == 1)
