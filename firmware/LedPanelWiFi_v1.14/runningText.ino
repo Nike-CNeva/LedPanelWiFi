@@ -213,17 +213,16 @@ char getTextStateChar(uint8_t i, const String& text) {
 
 void runningText() {
   String text;
-  if (thisMode == MC_TEXT) {
+  if (thisMode == MC_TEXT && !showTextNow) {
     FastLED.clear();    
-    // Включен режим (не оверлей!) бегущей строки
+    // Служебный вывод IP/версии сохраняется; в обычном режиме MC_TEXT
+    // пустой экран ожидает следующую запись из планировщика.
     if (wifi_print_version) 
       text = FIRMWARE_VER;
     else if (wifi_print_ip_text) 
       text = wifi_current_ip;
-    else if (init_time)
-      text = clockCurrentText();
     else
-      text = FIRMWARE_VER;
+      text = "";
   } else {
     
     // Обычно отображаемые буквы - UTF-8 состоят из двух байт. Исключение из поддерживаемых символов - символ евро '€', который состоит из 4 байт - [226, 98, 0, 140] - занимает 4 позиции в строке.
