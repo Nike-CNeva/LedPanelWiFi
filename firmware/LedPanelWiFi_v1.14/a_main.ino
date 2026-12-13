@@ -5207,6 +5207,11 @@ void resetModesExt() {
 
 void setEffect(uint8_t eff) {
 
+  // Публичный ID эффекта 51 отображается в списке эффектов,
+  // но фактически запускает отдельный служебный режим MC_TEXT (125).
+  uint8_t effectId = eff;
+  if (eff == MC_RUNNING_TEXT) eff = MC_TEXT;
+
   resetModes();
   if (eff >= MAX_EFFECT && eff < SPECIAL_EFFECTS_START) {
     return;
@@ -5240,14 +5245,14 @@ void setEffect(uint8_t eff) {
   }
 
 
-  char eff_char = String(IDX_LINE)[eff];
+  char eff_char = String(IDX_LINE)[effectId];
   int8_t eff_idx = effect_order.indexOf(eff_char);
   if (eff_idx >= 0) {
     effect_order_idx = eff_idx;
   }
 
   if (effect_name.length() == 0) {
-    effect_name = getEffectName(eff);
+    effect_name = getEffectName(effectId);
   }
   
   if (thisMode != MC_DAWN_ALARM) {
