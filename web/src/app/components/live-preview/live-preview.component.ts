@@ -31,7 +31,7 @@ export class LivePreviewComponent implements OnDestroy {
   constructor(private zone: NgZone) {
     try {
       const savedBrightness = Number(window.localStorage.getItem(LivePreviewComponent.BRIGHTNESS_STORAGE_KEY));
-      if (Number.isFinite(savedBrightness) && savedBrightness >= 10 && savedBrightness <= 100) {
+      if (Number.isFinite(savedBrightness) && savedBrightness >= 10 && savedBrightness <= 200) {
         this.previewBrightness = savedBrightness;
       }
     } catch {
@@ -44,7 +44,7 @@ export class LivePreviewComponent implements OnDestroy {
     const value = Number(input.value);
     if (!Number.isFinite(value)) return;
 
-    this.previewBrightness = Math.min(100, Math.max(10, Math.round(value)));
+    this.previewBrightness = Math.min(200, Math.max(10, Math.round(value)));
     try {
       window.localStorage.setItem(
         LivePreviewComponent.BRIGHTNESS_STORAGE_KEY,
@@ -164,9 +164,9 @@ export class LivePreviewComponent implements OnDestroy {
     let offset = 0;
     for (let y = 0; y < 12; y++) {
       for (let x = 0; x < 16; x++) {
-        const red = Math.round(this.previewGamma[frame[offset++]] * brightnessScale);
-        const green = Math.round(this.previewGamma[frame[offset++]] * brightnessScale);
-        const blue = Math.round(this.previewGamma[frame[offset++]] * brightnessScale);
+        const red = Math.min(255, Math.round(this.previewGamma[frame[offset++]] * brightnessScale));
+        const green = Math.min(255, Math.round(this.previewGamma[frame[offset++]] * brightnessScale));
+        const blue = Math.min(255, Math.round(this.previewGamma[frame[offset++]] * brightnessScale));
         context.fillStyle = `rgb(${red} ${green} ${blue})`;
         context.beginPath();
         context.arc(margin + x * cell + cell / 2, margin + y * cell + cell / 2, radius, 0, Math.PI * 2);
