@@ -1,7 +1,4 @@
 
-// Самостоятельный показ текста, запущенный из редактора без наложения на эффект.
-bool immediateTextMode = false;
-
 void InitializeTexts() {
 
   textIndecies = F("##");
