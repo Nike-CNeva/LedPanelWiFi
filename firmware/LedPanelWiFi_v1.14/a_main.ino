@@ -5446,7 +5446,7 @@ void turnOn() {
 }
 
 void setImmediateText(const String& str) {
-  // Запустить введенную строку как самостоятельный режим на черном фоне.
+  // Запустить введенную строку как самостоятельный режим на черном фоне; режим действует до выбора другого эффекта.
   currentText = str;
   showTextNow = false;
   ignoreTextOverlaySettingforEffect = false;
