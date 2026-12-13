@@ -40,7 +40,8 @@ void doEffectWithOverlay(uint8_t aMode) {
 
   // Оверлей нужен для всех эффектов, иначе при малой скорости эффекта и большой скорости часов поверх эффекта буквы-цифры "смазываются"
   bool textOvEn  = ((textOverlayEnabled && (getEffectTextOverlayUsage(aMode))) || ignoreTextOverlaySettingforEffect) && !isTurnedOff && (!isNightClock || (isNightClock && textIndecies.length() > 0)) && thisMode < MAX_EFFECT;
-  bool clockOvEn = clockOverlayEnabled && (getEffectClockOverlayUsage(aMode) || thisMode == MC_CLOCK) && thisMode != MC_DRAW && thisMode != MC_LOADIMAGE;
+  // Самостоятельный режим часов не зависит от разрешения часов поверх обычных эффектов.
+  bool clockOvEn = (aMode == MC_CLOCK || (clockOverlayEnabled && getEffectClockOverlayUsage(aMode))) && thisMode != MC_DRAW && thisMode != MC_LOADIMAGE;
   bool needStopText = false;
   
   String out;

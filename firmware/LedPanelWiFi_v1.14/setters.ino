@@ -250,6 +250,9 @@ void set_thisMode(int8_t value) {
 
   valid = (value >= 0 && value < MAX_EFFECT);
   
+  // При выходе из самостоятельного текста сбросить его временный источник.
+  if (value != MC_TEXT) immediateTextMode = false;
+
   // Переключили на новый режим
   thisMode = value;
   effect_name.clear();

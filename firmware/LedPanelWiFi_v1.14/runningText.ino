@@ -1,4 +1,7 @@
 
+// Самостоятельный показ текста, запущенный из редактора без наложения на эффект.
+bool immediateTextMode = false;
+
 void InitializeTexts() {
 
   textIndecies = F("##");
@@ -213,7 +216,7 @@ char getTextStateChar(uint8_t i, const String& text) {
 
 void runningText() {
   String text;
-  if (thisMode == MC_TEXT) {
+  if (thisMode == MC_TEXT && !immediateTextMode) {
     FastLED.clear();    
     // Включен режим (не оверлей!) бегущей строки
     if (wifi_print_version) 

@@ -85,34 +85,6 @@
           </ng-template>
         </mat-tab>
 
-        <mat-tab>
-          <ng-template mat-tab-label>
-            <mat-icon class="tab-icon" matTooltip="{{L.$('Будильник ')}}">alarm</mat-icon>
-            <span>{{ L.$('Будильник ') }}</span>
-          </ng-template>
-          <ng-template matTabContent>
-            @defer (on viewport) {
-              <app-tab-alarm></app-tab-alarm>
-            } @placeholder {
-              <div>{{ L.$('Будильник ') }}</div>
-            }
-          </ng-template>
-        </mat-tab>
-
-        <mat-tab>
-          <ng-template mat-tab-label>
-            <mat-icon class="tab-icon" matTooltip="{{L.$('Режимы ')}}">schedule_send</mat-icon>
-            <span>{{ L.$('Режимы ') }}</span>
-          </ng-template>
-          <ng-template matTabContent>
-            @defer (on viewport) {
-              <app-tab-modes></app-tab-modes>
-            } @placeholder {
-              <div>{{ L.$('Режимы ') }}</div>
-            }
-          </ng-template>
-        </mat-tab>
-
         @if (isInitialized() && !isStreaming()) {
           <mat-tab>
             <ng-template mat-tab-label>
@@ -148,10 +120,10 @@
   }
 
   <div class="footer">
-    @if (managementService.state.power && commonService.error.length === 0 && commonService.info.length === 0 && socketService.isConnected && this.selectedTab != 6) {
+    @if (managementService.state.power && commonService.error.length === 0 && commonService.info.length === 0 && socketService.isConnected && this.selectedTab != 4) {
       <div class="version" (click)="showEffectInformation(2000)">{{managementService.state.version}}</div>
     }
-    @if (managementService.state.power && commonService.error.length === 0 && commonService.info.length === 0 && socketService.isConnected && this.selectedTab == 6) {
+    @if (managementService.state.power && commonService.error.length === 0 && commonService.info.length === 0 && socketService.isConnected && this.selectedTab == 4) {
       <div class="stats">{{getUptimeAndMemoryUsage()}}</div>
     }
     @if (managementService.state.power && commonService.error.length === 0 && commonService.info.length === 0 && !socketService.isConnected) {
