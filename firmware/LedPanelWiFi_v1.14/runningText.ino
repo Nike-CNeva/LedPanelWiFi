@@ -965,9 +965,11 @@ int8_t getNextLine(int8_t currentIdx) {
       String text(getTextByAZIndex(c_idx));
       bool disabled = (text.length() == 0) || (nextLineIdx == 0 && text[0] == '#') || (text[0] == '-') || (text.indexOf("{-}") >= 0) || (text.indexOf("{P") >= 0);
       bool wrong_date = (text.indexOf("{S") >= 0) && !forThisDate(text);
-      if (disabled || wrong_date) continue;    
+      if (disabled || wrong_date) continue;
+      found = true;
       break;
     }
+    if (!found) nextLineIdx = -1;
   } else {
     if (sequenceIdx >= (int16_t)textIndecies.length()) {
       // перемотать на начало последовательности
