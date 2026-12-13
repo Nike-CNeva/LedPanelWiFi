@@ -5443,22 +5443,16 @@ void turnOn() {
 }
 
 void setImmediateText(const String& str) {
-  // Запустить введенную строку как самостоятельный режим на черном фоне; режим действует до выбора другого эффекта.
+  // текст бегущей строки для немедленного отображения без сохранения 
   currentText = str;
   showTextNow = false;
-  ignoreTextOverlaySettingforEffect = false;
-  fullTextFlag = false;
-  loadingTextFlag = true;
+  ignoreTextOverlaySettingforEffect = true;
+  fullTextFlag = true;
   textLastTime = 0;
-  setManualModeTo(true);
-  set_thisMode(MC_TEXT);
-  immediateTextMode = true;
-  setTimersForMode(thisMode);
-  FastLED.clear();
   #if (USE_E131 == 1)
     commandSetTextSpeed(textScrollSpeed);
     commandSetImmediateText(str);
-  #endif
+  #endif  
 }
 
 // Установка времени вручную, аргументы переданы из Web-UI - команда '$19 8 YYYY MM DD HH MM;'
