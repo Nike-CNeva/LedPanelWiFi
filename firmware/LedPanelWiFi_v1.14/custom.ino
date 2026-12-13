@@ -67,7 +67,7 @@ void doEffectWithOverlay(uint8_t aMode) {
       textStartTime = millis();            // Запомнить время начала отображения бегущей строки
 
       if (moment_active) {
-        ignoreTextOverlaySettingforEffect = true;
+        ignoreTextOverlaySettingforEffect = !standaloneTextMode;
       } else {
         pTextCount = 0;
         macrosTextLineIdx = -1;
