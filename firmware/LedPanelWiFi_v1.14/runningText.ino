@@ -213,7 +213,7 @@ char getTextStateChar(uint8_t i, const String& text) {
 
 void runningText() {
   String text;
-  if (thisMode == MC_TEXT && !immediateTextMode) {
+  if (thisMode == MC_TEXT) {
     FastLED.clear();    
     // Включен режим (не оверлей!) бегущей строки
     if (wifi_print_version) 
