@@ -5212,10 +5212,21 @@ void setEffect(uint8_t eff) {
     return;
   }
   
-  if (eff == MC_TEXT)
+  if (eff == MC_TEXT) {
+    // При входе в самостоятельный режим начинаем с чистого состояния,
+    // но сохраняем текущую позицию последовательности текстовых записей.
+    ResetRunningTextFlags();
+    currentText.clear();
+    showTextNow = false;
+    moment_active = false;
+    mandatoryStopText = false;
+    nextTextLineIdx = -1;
+    ignoreTextOverlaySettingforEffect = false;
+    textLastTime = 0;
     loadingTextFlag = true;
-  else
+  } else {
     loadingFlag = true;
+  }
 
   set_thisMode(eff);
 
