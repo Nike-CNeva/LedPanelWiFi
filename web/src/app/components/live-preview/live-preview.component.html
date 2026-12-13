@@ -9,6 +9,20 @@
     </button>
   </div>
 
+  <div class="preview-brightness">
+    <label for="preview-brightness">Яркость предпросмотра</label>
+    <input
+      id="preview-brightness"
+      type="range"
+      min="10"
+      max="100"
+      step="1"
+      [value]="previewBrightness"
+      [attr.aria-valuetext]="previewBrightness + '%'"
+      (input)="setPreviewBrightness($event)">
+    <output for="preview-brightness">{{ previewBrightness }}%</output>
+  </div>
+
   <div class="preview-screen" [hidden]="!enabled">
     <canvas #canvas width="340" height="260" aria-label="Текущий кадр LED-матрицы"></canvas>
   </div>
