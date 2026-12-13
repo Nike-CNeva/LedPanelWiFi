@@ -11,6 +11,9 @@ export class LivePreviewComponent implements OnDestroy {
 
   enabled = false;
   status = 'Предпросмотр выключен';
+  previewBrightness = 100;
+
+  private static readonly BRIGHTNESS_STORAGE_KEY = 'led-panel-preview-brightness';
 
   // Осветление только экранного предпросмотра: данные и яркость физических LED не меняются.
   private readonly previewGamma = Uint8Array.from(
@@ -25,7 +28,38 @@ export class LivePreviewComponent implements OnDestroy {
   private reconnectTimer: number | null = null;
   private frameWatchdog: number | null = null;
 
-  constructor(private zone: NgZone) {}
+  constructor(private zone: NgZone) {
+    try {
+      const savedBrightness = Number(window.localStorage.getItem(LivePreviewComponent.BRIGHTNESS_STORAGE_KEY));
+      if (Number.isFinite(savedBrightness) && savedBrightness >= 10 && savedBrightness <= 100) {
+        this.previewBrightness = savedBrightness;
+      }
+    } catch {
+      // Предпросмотр должен работать и при запрете localStorage браузером.
+    }
+  }
+
+  setPreviewBrightness(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const value = Number(input.value);
+    if (!Number.isFinite(value)) return;
+
+    this.previewBrightness = Math.min(100, Math.max(10, Math.round(value)));
+    try {
+      window.localStorage.setItem(
+        LivePreviewComponent.BRIGHTNESS_STORAGE_KEY,
+        String(this.previewBrightness)
+      );
+    } catch {
+      // Отсутствие localStorage не должно мешать регулировке яркости.
+    }
+
+    if (this.renderRequest) {
+      cancelAnimationFrame(this.renderRequest);
+      this.renderRequest = 0;
+    }
+    this.renderLatestFrame();
+  }
 
   togglePreview(): void {
     if (this.enabled) {
@@ -114,7 +148,6 @@ export class LivePreviewComponent implements OnDestroy {
   private renderLatestFrame(): void {
     this.renderRequest = 0;
     const frame = this.latestFrame;
-    this.latestFrame = null;
     const canvas = this.canvas?.nativeElement;
     if (!frame || !canvas) return;
 
@@ -124,15 +157,16 @@ export class LivePreviewComponent implements OnDestroy {
     const cell = 20;
     const radius = 7;
     const margin = 10;
+    const brightnessScale = this.previewBrightness / 100;
     context.fillStyle = '#101820';
     context.fillRect(0, 0, canvas.width, canvas.height);
 
     let offset = 0;
     for (let y = 0; y < 12; y++) {
       for (let x = 0; x < 16; x++) {
-        const red = this.previewGamma[frame[offset++]];
-        const green = this.previewGamma[frame[offset++]];
-        const blue = this.previewGamma[frame[offset++]];
+        const red = Math.round(this.previewGamma[frame[offset++]] * brightnessScale);
+        const green = Math.round(this.previewGamma[frame[offset++]] * brightnessScale);
+        const blue = Math.round(this.previewGamma[frame[offset++]] * brightnessScale);
         context.fillStyle = `rgb(${red} ${green} ${blue})`;
         context.beginPath();
         context.arc(margin + x * cell + cell / 2, margin + y * cell + cell / 2, radius, 0, Math.PI * 2);
