@@ -7,7 +7,7 @@ void customRoutine(uint8_t aMode) {
 
 void doEffectWithOverlay(uint8_t aMode) {
   
-  bool standaloneTextMode = aMode == MC_TEXT && thisMode == MC_TEXT;
+  bool standaloneTextMode = aMode == MC_TEXT && thisMode == MC_TEXT && !wifi_print_ip_text && !wifi_print_version;
   bool clockReady = clockTimer.isReady();
   bool textReady = textTimer.isReady();
 
