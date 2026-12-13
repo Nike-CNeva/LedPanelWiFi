@@ -33,7 +33,7 @@ void doEffectWithOverlay(uint8_t aMode) {
       
       while (text.indexOf("{-}") >= 0) text.replace("{-}","");
       currentText = text;
-      ignoreTextOverlaySettingforEffect = textOverlayEnabled;
+      ignoreTextOverlaySettingforEffect = standaloneTextMode ? false : textOverlayEnabled;
       loadingTextFlag = true;
     }
     
