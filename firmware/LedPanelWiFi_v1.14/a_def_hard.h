@@ -655,6 +655,7 @@
 // и вызывать случайные вспышки отдельных пикселей. Запрещаем прерывания на время передачи кадра.
 #if defined(ESP8266)
   #define FASTLED_ALLOW_INTERRUPTS 0
+  #define FASTLED_INTERRUPT_RETRY_COUNT 0
 #endif
 
 #include <FastLED.h>             // Установите в менеджере библиотек стандартную библиотеку FastLED
