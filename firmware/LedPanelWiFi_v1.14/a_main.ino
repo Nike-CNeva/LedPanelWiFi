@@ -1,9 +1,6 @@
 // ----------------------------------------------------
 #include "timeProcessor.h"
 
-// Флаг самостоятельного показа строки из редактора.
-bool immediateTextMode = false;
-
 // Контроль времени цикла
 uint32_t last_ms = millis();  
 int32_t ccnt;
