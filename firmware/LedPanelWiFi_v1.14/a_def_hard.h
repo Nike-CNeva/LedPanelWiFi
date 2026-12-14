@@ -686,9 +686,9 @@
 #include <SD.h>
 #endif
 
-#if (USE_E131 == 1)              // Внимание!!! Библиотека в папке проекта libraries изменена - исправлены ошибки, добавлен деструктор, добавлены функции multicast-отправки пакета
-#include <ESPAsyncE131.h>        // Библиотека приема потока по протоколу E1.31; Требует установленной библиотеки ESPAcyncUDP
-#endif
+// Include E1.31 declarations even when the feature is disabled: Arduino's .ino
+// prototype generator sees E1.31 function signatures before preprocessing.
+#include <ESPAsyncE131.h>
 
 #include "FS.h"                  // Работа с внутренней файловой системой чипа ESP8266/ESP32
 #include <LittleFS.h>            // Формат файловой системы - LittleFS
