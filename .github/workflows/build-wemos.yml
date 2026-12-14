@@ -80,6 +80,7 @@ jobs:
             .pio/build/esp8266/firmware.bin
             .pio/build/esp8266/littlefs.bin
             .pio/build/esp32s3/firmware.bin
+            .pio/build/esp32s3/firmware.elf
             .pio/build/esp32s3/littlefs.bin
             .pio/build/esp32s3/bootloader.bin
             .pio/build/esp32s3/partitions.bin
