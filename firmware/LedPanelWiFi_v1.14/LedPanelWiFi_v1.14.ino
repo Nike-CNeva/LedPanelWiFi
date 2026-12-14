@@ -391,6 +391,11 @@ void setup() {
     delay(300);
   }
 
+  // Инициализировать очереди и mutex до запуска асинхронного WebSocket-сервера.
+  #if defined(ESP32)
+    InitializeQueues();
+  #endif
+
   bool isWireInitialized = getWiringInitialized();
   if (!(isWireInitialized && isEEPROMInitialized)) {
     initializeWiring();

@@ -253,6 +253,9 @@ void process() {
     }
   #endif
 
+  // Все ключи от асинхронных callback сначала переносим в контекст основного цикла.
+  processRequestedStateKeys();
+
   // Проверить необходимость отправки сообщения об изменении состояния клиенту Web
   if (changed_keys.length() > 1) {
     SendCurrentState(changed_keys);
@@ -974,13 +977,23 @@ void parsing() {
 
   // ****************** ПАРСИНГ *****************
 
-  // Есть поступившие команды в очереди?
-  if (queueLength == 0) return;
-
-  // Извлечь
-  incomeBuffer = cmdQueue[queueReadIdx++];
-  if (queueReadIdx >= QSIZE_IN) queueReadIdx = 0;
-  queueLength--;
+  // Извлечь команду. На ESP32 очередь одновременно обслуживается loopTask и AsyncTCP.
+  #if defined(ESP32)
+    if (!webQueueMutex || xSemaphoreTake(webQueueMutex, pdMS_TO_TICKS(50)) != pdTRUE) return;
+    if (queueLength == 0) {
+      xSemaphoreGive(webQueueMutex);
+      return;
+    }
+    incomeBuffer = cmdQueue[queueReadIdx++];
+    if (queueReadIdx >= QSIZE_IN) queueReadIdx = 0;
+    queueLength--;
+    xSemaphoreGive(webQueueMutex);
+  #else
+    if (queueLength == 0) return;
+    incomeBuffer = cmdQueue[queueReadIdx++];
+    if (queueReadIdx >= QSIZE_IN) queueReadIdx = 0;
+    queueLength--;
+  #endif
   
   yield();
 

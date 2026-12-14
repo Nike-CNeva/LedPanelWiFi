@@ -39,8 +39,13 @@ void handleWebSocketMessage(void *arg, uint8_t *data, size_t len, AsyncWebSocket
   AwsFrameInfo *info = (AwsFrameInfo*)arg;
   if (info->final && info->index == 0 && info->len == len && info->opcode == WS_TEXT) {
 
-    doc.clear();
-    DeserializationError error = deserializeJson(doc,  (const char*)data, len);  // deserialize with deep-copy
+    // Callback работает в задаче AsyncTCP: не используем общий JSON-документ основного цикла.
+    #if ARDUINOJSON_VERSION_MAJOR == 6
+      DynamicJsonDocument incomingDoc(MAX_BUFFER_SIZE);
+    #else
+      ArduinoJson::V721PB22::JsonDocument incomingDoc;
+    #endif
+    DeserializationError error = deserializeJson(incomingDoc, (const char*)data, len);
     if (error) {
       DEBUG(F("Ошибка в JSON: '"));
       DEBUGWR(data, len);
@@ -50,9 +55,10 @@ void handleWebSocketMessage(void *arg, uint8_t *data, size_t len, AsyncWebSocket
     }
     
     if (!isQueueInitialized) InitializeQueues();
+    if (!isQueueInitialized) return;
 
-    String event(doc["e"].as<const char*>());
-    String command(doc["d"].as<const char*>()); 
+    String event(incomingDoc["e"].as<const char*>());
+    String command(incomingDoc["d"].as<const char*>()); 
     
     if (event == "cmd" && command.length() > 0) {        
       // В одном сообщении может быть несколько команд. Каждая команда начинается с '$' и заканчивается ';'/ Пробелы между ';' и '$' НЕ допускаются.
@@ -108,12 +114,29 @@ void handleWebSocketMessage(void *arg, uint8_t *data, size_t len, AsyncWebSocket
             }          
           } else {
             // Поместить пришедшую команду в очередь обработки
-            if (queueLength < QSIZE_IN) {
-              queueLength++;
-              cmdQueue[queueWriteIdx++] = cmd;
-              if (queueWriteIdx >= QSIZE_IN) queueWriteIdx = 0;
-            } else {
-              DEBUG(F("Переполнение очереди входящих команд - ")); DEBUG(QSIZE_IN); DEBUG(F("; ")); DEBUGLN(cmd);
+            bool queued = false;
+            #if defined(ESP32)
+              if (webQueueMutex && xSemaphoreTake(webQueueMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+                if (queueLength < QSIZE_IN) {
+                  cmdQueue[queueWriteIdx] = cmd;
+                  queueWriteIdx++;
+                  if (queueWriteIdx >= QSIZE_IN) queueWriteIdx = 0;
+                  queueLength++;
+                  queued = true;
+                }
+                xSemaphoreGive(webQueueMutex);
+              }
+            #else
+              if (queueLength < QSIZE_IN) {
+                cmdQueue[queueWriteIdx] = cmd;
+                queueWriteIdx++;
+                if (queueWriteIdx >= QSIZE_IN) queueWriteIdx = 0;
+                queueLength++;
+                queued = true;
+              }
+            #endif
+            if (!queued) {
+              DEBUG(F("Очередь входящих команд занята или переполнена - ")); DEBUGLN(cmd);
               printMemoryInfo();
             }
           }
