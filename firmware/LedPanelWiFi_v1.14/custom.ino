@@ -6,7 +6,9 @@ void customRoutine(uint8_t aMode) {
 }
 
 void doEffectWithOverlay(uint8_t aMode) {
-  
+
+  // Самостоятельный эффект текста использует расписание, но не рисует поверх другого эффекта.
+  bool standaloneTextMode = aMode == MC_TEXT && thisMode == MC_TEXT && !wifi_print_ip_text && !wifi_print_version;
   bool clockReady = clockTimer.isReady();
   bool textReady = textTimer.isReady();
 
@@ -32,15 +34,15 @@ void doEffectWithOverlay(uint8_t aMode) {
       
       while (text.indexOf("{-}") >= 0) text.replace("{-}","");
       currentText = text;
-      ignoreTextOverlaySettingforEffect = textOverlayEnabled;
+      ignoreTextOverlaySettingforEffect = standaloneTextMode ? false : textOverlayEnabled;
       loadingTextFlag = true;
     }
     
   }
 
   // Оверлей нужен для всех эффектов, иначе при малой скорости эффекта и большой скорости часов поверх эффекта буквы-цифры "смазываются"
-  bool textOvEn  = ((textOverlayEnabled && (getEffectTextOverlayUsage(aMode))) || ignoreTextOverlaySettingforEffect) && !isTurnedOff && (!isNightClock || (isNightClock && textIndecies.length() > 0)) && thisMode < MAX_EFFECT;
-  bool clockOvEn = clockOverlayEnabled && (getEffectClockOverlayUsage(aMode) || thisMode == MC_CLOCK) && thisMode != MC_DRAW && thisMode != MC_LOADIMAGE;
+  bool textOvEn  = standaloneTextMode || (((textOverlayEnabled && getEffectTextOverlayUsage(aMode)) || ignoreTextOverlaySettingforEffect) && !isTurnedOff && (!isNightClock || (isNightClock && textIndecies.length() > 0)) && thisMode < MAX_EFFECT);
+  bool clockOvEn = !standaloneTextMode && (aMode == MC_CLOCK || (clockOverlayEnabled && getEffectClockOverlayUsage(aMode))) && thisMode != MC_DRAW && thisMode != MC_LOADIMAGE;
   bool needStopText = false;
   
   String out;
@@ -49,7 +51,9 @@ void doEffectWithOverlay(uint8_t aMode) {
   // Если есть активная строка, связанная с текущим отслеживаемым по времени событием или
   // Если пришло время отображения очередной бегущей строки поверх эффекта
   // Переключиться в режим бегущей строки оверлеем
-  if (!showTextNow && textOvEn && thisMode != MC_TEXT && (momentTextIdx >= 0 || ignoreTextOverlaySettingforEffect || (!e131_wait_command && (millis() - textLastTime) > (TEXT_INTERVAL  * 1000L)))) {
+  if (!showTextNow && textOvEn && (standaloneTextMode
+      ? (momentTextIdx >= 0 || nextTextLineIdx >= 0 || (millis() - textLastTime) > 1000UL)
+      : (thisMode != MC_TEXT && (momentTextIdx >= 0 || ignoreTextOverlaySettingforEffect || (!e131_wait_command && (millis() - textLastTime) > (TEXT_INTERVAL * 1000L)))))) {
 
     // Обработать следующую строку для отображения, установить параметры;
     // Если нет строк к отображению - продолжать отображать оверлей часов
@@ -63,7 +67,7 @@ void doEffectWithOverlay(uint8_t aMode) {
       textStartTime = millis();            // Запомнить время начала отображения бегущей строки
 
       if (moment_active) {
-        ignoreTextOverlaySettingforEffect = true;
+        ignoreTextOverlaySettingforEffect = !standaloneTextMode;
       } else {
         pTextCount = 0;
         macrosTextLineIdx = -1;
@@ -104,9 +108,12 @@ void doEffectWithOverlay(uint8_t aMode) {
         runTextSoundRepeat = false;
         runTextSoundFirst = true;
         runTextSoundTime = millis();
-      #endif      
+      #endif
+    } else if (standaloneTextMode) {
+      // Если сейчас нет подходящих записей, проверять расписание раз в секунду.
+      textLastTime = millis();
     }
-    
+
   } else
 
   // Если строка отображается, но флаг разрешения сняли - прекратить отображение
@@ -170,7 +177,7 @@ void doEffectWithOverlay(uint8_t aMode) {
     // Если макросом {#N} была определена слудующая строк и именно она отображалась - сбросить, т.к. действие завершено
     if (currentTextLineIdx >= 0 && currentTextLineIdx == nextTextLineIdx) nextTextLineIdx = -1;
     
-    ignoreTextOverlaySettingforEffect = nextTextLineIdx >= 0;
+    ignoreTextOverlaySettingforEffect = standaloneTextMode ? false : nextTextLineIdx >= 0;
     specialTextEffectParam = -1;
     macrosTextLineIdx = -1;
 
@@ -197,7 +204,7 @@ void doEffectWithOverlay(uint8_t aMode) {
     // Если к показу задана следующая строка - установить время показа предыдущей в 0, чтобы
     // следующая строка начала показываться немедленно, иначе - запомнить время окончания показа строки,
     // от которого отсчитывается когда начинать следующий показ
-    textLastTime = nextTextLineIdx >= 0 ? 0 : millis();
+    textLastTime = (standaloneTextMode || nextTextLineIdx >= 0) ? 0 : millis();
 
     #if (USE_MP3 == 1)
       // Если воспроизводился звук указанный для строки - остановить его
@@ -242,7 +249,10 @@ void doEffectWithOverlay(uint8_t aMode) {
   }  
 
   if (effectReady) {
-    if (showTextNow) {
+    if (standaloneTextMode) {
+      // Самостоятельная бегущая строка всегда отображается на черном фоне.
+      FastLED.clear();
+    } else if (showTextNow) {
       
       #if (USE_MP3 == 1)
         if (runTextSound >= 0 && playingTextSound != runTextSound) {

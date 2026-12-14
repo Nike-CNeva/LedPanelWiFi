@@ -72,6 +72,7 @@
   #else  
     ","
   #endif
+    ",Бегущая строка"
   ;                 // <-- эта точка с запятой закрывает оператор static const char EFFECT_LIST[] PROGMEM =
 
   // ****************** ОПРЕДЕЛЕНИЯ ПАРАМЕТРОВ БУДИЛЬНИКА ********************
@@ -369,6 +370,7 @@
   #else  
     ","
   #endif
+    ",Running text"
   ;         // <-- this ';' closes the operator static const char EFFECT_LIST[] PROGMEM =
   
   // ****************** SOUNDS OF ALARMS, DAWN and RUNNING TEXT MACRO {A} ********************
@@ -667,6 +669,7 @@
   #else  
     ","
   #endif
+    ",Texto en movimiento"
   ;         // <-- esto ';' cierra el operador static const char EFFECT_LIST[] PROGMEM =
 
   // ****************** DEFINICION DE LOS PARAMETROS DEL DESPERTADOR ********************
@@ -974,6 +977,7 @@
   #else 
   ","
   #endif
+  ",Ritošais teksts"
   ; // <-- šis semikolslēdzis noslēdz operatoru static const char EFFECT_LIST[] PROGMEM =
 
   // ****************** ALARMU UZSTĀDĪŠANA ********************
@@ -1274,6 +1278,7 @@
   #else   
     "," 
   #endif 
+  ",Tekst przewijany"
   ; // <-- ten średnik zamyka instrukcję static const char EFFECT_LIST[] PROGMEM = 
 
   // ******************** DEFINICJE PARAMETRÓW ALARMU ******************** 
