@@ -7,6 +7,7 @@ import {WebsocketService} from '../../../services/websocket/websocket.service';
 import {distinctUntilChanged} from "rxjs/operators";
 import {isNullOrUndefinedOrEmpty} from "../../../services/helper";
 import { TabOtherComponent } from '../tab-other/tab-other.component';
+import { TabOtaComponent } from '../tab-ota/tab-ota.component';
 import { TabWeatherComponent } from '../tab-weather/tab-weather.component';
 import { TabNetworkComponent } from '../tab-network/tab-network.component';
 import { TabSynchComponent } from '../tab-synch/tab-synch.component';
@@ -35,6 +36,7 @@ import {TabAlarmComponent} from "../tab-alarm/tab-alarm.component";
     TabWeatherComponent,
     TabOtherComponent,
     TabLayoutComponent,
+    TabOtaComponent,
   ],
 })
 export class TabSetupComponent extends Base implements OnInit, OnDestroy {

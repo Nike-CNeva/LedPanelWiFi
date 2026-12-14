@@ -10,6 +10,7 @@ on:
       - feature/clean-main-esp32s3-ota-preview-scrolltext
     paths:
       - "firmware/LedPanelWiFi_v1.14/**"
+      - "web/**"
       - "libraries/**"
       - "platformio.ini"
       - "esp32s3_16MiB.csv"

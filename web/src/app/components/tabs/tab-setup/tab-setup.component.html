@@ -105,5 +105,19 @@
       </ng-template>
     </mat-tab>
 
+    <mat-tab>
+      <ng-template mat-tab-label>
+        <mat-icon class="tab-icon" matTooltip="{{L.$('Обновление ')}}">system_update</mat-icon>
+        <span>{{ L.$('Обновление') }}</span>
+      </ng-template>
+      <ng-template matTabContent>
+        @defer (on viewport) {
+          <app-tab-ota></app-tab-ota>
+        } @placeholder {
+          <div>{{ L.$('Обновление') }}</div>
+        }
+      </ng-template>
+    </mat-tab>
+
   </mat-tab-group>
 </div>

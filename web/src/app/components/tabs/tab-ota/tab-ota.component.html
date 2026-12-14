@@ -1,0 +1,26 @@
+<div class="ota-page">
+  <h2>Обновление устройства</h2>
+  <p class="ota-warning">Загружайте файлы по одному. Во время обновления не отключайте питание и не закрывайте страницу.</p>
+
+  <section class="ota-card">
+    <h3>1. Прошивка контроллера</h3>
+    <p>Выберите файл <strong>firmware.bin</strong>. Обновится программа контроллера, файловая система останется без изменений.</p>
+    <input type="file" accept=".bin" [disabled]="uploading" (change)="onFirmwareSelected($event)">
+    @if (firmwareFile) { <div class="file-name">{{ firmwareFile.name }} · {{ (firmwareFile.size / 1024).toFixed(1) }} КБ</div> }
+    <progress max="100" [value]="firmwareProgress"></progress>
+    <div class="status" aria-live="polite">{{ firmwareStatus }}</div>
+    <button mat-raised-button color="primary" [disabled]="uploading || !firmwareFile" (click)="uploadFirmware()">Загрузить прошивку</button>
+  </section>
+
+  <section class="ota-card">
+    <h3>2. Файловая система LittleFS</h3>
+    <p>Выберите файл <strong>littlefs.bin</strong>. Обновятся веб-интерфейс и файлы устройства.</p>
+    <input type="file" accept=".bin" [disabled]="uploading" (change)="onLittleFsSelected($event)">
+    @if (littleFsFile) { <div class="file-name">{{ littleFsFile.name }} · {{ (littleFsFile.size / 1024).toFixed(1) }} КБ</div> }
+    <progress max="100" [value]="littleFsProgress"></progress>
+    <div class="status" aria-live="polite">{{ littleFsStatus }}</div>
+    <button mat-raised-button color="primary" [disabled]="uploading || !littleFsFile" (click)="uploadLittleFs()">Загрузить LittleFS</button>
+  </section>
+
+  <p class="ota-note">После успешного обновления устройство перезагрузится. Эта страница автоматически обновится и снова подключится к панели.</p>
+</div>
