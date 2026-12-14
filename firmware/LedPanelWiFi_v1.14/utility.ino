@@ -848,7 +848,12 @@ void SendCurrentState(String& keys) {
     if (batch.length() == 0) return;
     // Веб-интерфейс обрабатывает все ключи JSON-объекта, поэтому параметры можно
     // передавать одним сообщением stt вместо десятков отдельных WebSocket-кадров.
-    prepareAndSendMessage(batch, TOPIC_STT);
+    String payload;
+    payload.reserve(batch.length() + 2);
+    payload += '{';
+    payload += batch;
+    payload += '}';
+    prepareAndSendMessage(payload, TOPIC_STT);
     batch = "";
   };
 
