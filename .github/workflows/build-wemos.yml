@@ -66,6 +66,11 @@ jobs:
       - name: Build ESP32-S3 LittleFS image
         run: pio run -e esp32s3 -t buildfs
 
+      - name: Collect ESP32-S3 first-flash files
+        run: |
+          cp ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin .pio/build/esp32s3/boot_app0.bin
+          printf '0x0000 bootloader.bin\\n0x8000 partitions.bin\\n0xE000 boot_app0.bin\\n0x10000 firmware.bin\\n0xC10000 littlefs.bin\\n' > .pio/build/esp32s3/flash-map.txt
+
       - name: Upload firmware and filesystem
         uses: actions/upload-artifact@v4
         with:
@@ -75,5 +80,9 @@ jobs:
             .pio/build/esp8266/littlefs.bin
             .pio/build/esp32s3/firmware.bin
             .pio/build/esp32s3/littlefs.bin
+            .pio/build/esp32s3/bootloader.bin
+            .pio/build/esp32s3/partitions.bin
+            .pio/build/esp32s3/boot_app0.bin
+            .pio/build/esp32s3/flash-map.txt
           if-no-files-found: error
           retention-days: 30
