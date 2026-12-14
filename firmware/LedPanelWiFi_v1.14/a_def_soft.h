@@ -1,5 +1,10 @@
 // Определения программных констант и переменных (параметры эффектов и т.п.)
 
+#if defined(ESP32)
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#endif
+
 // При запуске микроконтроллера выполняется инициализация всех параметров значениями, сохраненными в EEPROM (функция loadSettings() в eeprom.ino)
 // При этом если флаг EEPROM_OK в строке 7 этого файла был изменен и не совпадает со считанными яз ячейки #0 значением -
 // выполняется инициализация параметров значениями по умолчанию (функция loadSettings() в eeprom.ino, ветвь if (isInitialized) -> false )
@@ -409,6 +414,11 @@ uint8_t  queueReadIdx = 0;                  // позиция чтения из 
 uint8_t  queueLength = 0;                   // количество команд в очереди обработки полученных команд
 
 bool     isQueueInitialized = false;        // Массивы очереди входящих/исходящих сообщений инициализированы
+
+#if defined(ESP32)
+SemaphoreHandle_t webQueueMutex = nullptr;  // Защита очередей от асинхронных WebSocket callback
+String   pendingStateKeys;                  // Ключи состояния, ожидающие переноса в основной цикл
+#endif
 
 String   changed_keys;                      // Строка, содержащая список измененных параметров, чье состояние требуется отправить серверу
 

@@ -38,8 +38,13 @@ void handleWebSocketMessage(void *arg, uint8_t *data, size_t len, AsyncWebSocket
   AwsFrameInfo *info = (AwsFrameInfo*)arg;
   if (info->final && info->index == 0 && info->len == len && info->opcode == WS_TEXT) {
 
-    doc.clear();
-    DeserializationError error = deserializeJson(doc,  (const char*)data, len);  // deserialize with deep-copy
+    // Callback работает в задаче AsyncTCP: не используем общий JSON-документ основного цикла.
+    #if ARDUINOJSON_VERSION_MAJOR == 6
+      DynamicJsonDocument incomingDoc(MAX_BUFFER_SIZE);
+    #else
+      ArduinoJson::V721PB22::JsonDocument incomingDoc;
+    #endif
+    DeserializationError error = deserializeJson(incomingDoc, (const char*)data, len);
     if (error) {
       DEBUG(F("Ошибка в JSON: '"));
       DEBUGWR(data, len);
@@ -49,12 +54,469 @@ void handleWebSocketMessage(void *arg, uint8_t *data, size_t len, AsyncWebSocket
     }
     
     if (!isQueueInitialized) InitializeQueues();
+    if (!isQueueInitialized) return;
 
-    String event(doc["e"].as<const char*>());
-    String command(doc["d"].as<const char*>()); 
+    String event(incomingDoc["e"].as<const char*>());
+    String command(incomingDoc["d"].as<const char*>()); 
     
     if (event == "cmd" && command.length() > 0) {        
-      // В одном сообщении может быть несколько команд. Каждая команда начинается с '$' и заканчивается ';'/ Пробелы между ';' и '$' НЕ допускаются.
+      // В одном сообщении может быть несколько команд. Каждая команда начинается с 'void onEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
+  if (server == nullptr || client == nullptr) return;
+  switch (type) {
+    case WS_EVT_CONNECT:
+      web_client_count++;
+      last_web_client_id = client->id();
+      Serial.printf(PSTR("WebSocket клиент #%u с адреса %s\n"), (unsigned int)last_web_client_id, client->remoteIP().toString().c_str());
+      break;
+    case WS_EVT_DISCONNECT:
+      web_client_count--;
+      Serial.printf(PSTR("WebSocket клиент #%u отключен\n"), (unsigned int)client->id());
+      break;
+    case WS_EVT_DATA:
+      handleWebSocketMessage(arg, data, len, client);
+      break;
+    case WS_EVT_PONG:
+    case WS_EVT_ERROR:
+      break;
+  }
+}
+
+// ----------------------------------------------------
+
+void initWebSocket() {
+  ws.onEvent(onEvent);
+  server.addHandler(&ws);
+}
+
+void SendWeb(const String& message, const String& topic) {
+  if (web_client_count < 0) web_client_count = 0;
+  if (web_client_count == 0) return;
+
+  prepareAndSendMessage(message, topic);
+}
+
+void SendWebError(const String& message) {
+  SendWebKey("ER", message);
+}
+
+void SendWebInfo(const String& message) {
+  SendWebKey("NF", message);
+}
+
+void SendWebKey(const String& key, const String& value) {
+  String topic(TOPIC_STT);
+  String out;
+
+  // Если key - ключ с возможно большим значением - отправлять как готовый json-объект
+  // Если key - обычный ключ - удалить начальную и конечную фигурные скобки - тогда это будет
+  // просто составная часть для накопительного объекта json
+  #if defined(MAX_BUFFER_SIZE)  
+    uint16_t max_part_len = MAX_BUFFER_SIZE - 49;                  // <-- ??? должно быть нечетным, иначе почему-то substring(0,max_part_len) рвет UTF8 строку посреди символа и 1-я часть строки в конце получает "обрубок"
+  #else
+    uint16_t max_part_len = 511;                                   // <-- ??? должно быть нечетным, иначе почему-то substring(0,max_part_len) рвет UTF8 строку посреди символа и 1-я часть строки в конце получает "обрубок"
+  #endif
+                                                                   //         с нераспознаваемым символом на конце, вторая часть - "обрубок" с нераспазноваемым символом в начале. Потом такая строка упаковывается в JSON 
+                                                                   //         принимая которую WebSocket говорит что фрейм не может быть распознан как UTF8 текст и рвет соединение Web-сокета,
+                                                                   //         что в логе браузера - постоянные "клиент был отключен" и все новые и новые попытки переподключения 
+  // Топик сообщения - основной топик плюс ключ (имя параметра)
+  if (value.length() <= max_part_len) {
+    // Значение все целиком влазит в буфер - отправляем за раз всю строку
+    doc.clear();  
+    doc[key] = value;
+    serializeJson(doc, out);      
+    doc.clear();
+    prepareAndSendMessage(out, topic);
+  } else {          
+    // Значение не влазит в буфер отправки - отправляем частями
+    // Первая часть в начале имеет фразу `!`, следуюшие части кроме последней начинаются с "`>`", последняя часть - `#`
+    bool first = true;
+    String str(value);
+    String tmp; tmp.reserve(max_part_len + 6);
+    while (true) {
+      if (str.length() <= max_part_len) {
+        tmp = "`#`"; tmp += str;                      // `#` - признак окончания незавершенной строки
+        doc.clear();  
+        doc[key] = tmp;        
+        serializeJson(doc, out);      
+        doc.clear();
+        prepareAndSendMessage(out, topic);
+        out.clear();        
+        break;
+      } else {
+        tmp = (first ? "`!`" : "`>`");                // '`!`' - признак начала незавершенной строки
+        tmp += str.substring(0, max_part_len);        // '`>`' - признак продолжения незавершенной строки
+        doc.clear();
+        doc[key] = tmp;
+        serializeJson(doc, out); 
+        doc.clear();   
+        prepareAndSendMessage(out, topic);
+        out.clear();  
+        str = str.substring(max_part_len);
+        first = false;
+      }
+    }  
+  }
+}
+
+bool isClosed = false;
+
+
+bool checkWebDirectory() {
+
+  String directoryName(BASE_WEB);
+  
+  DEBUG(F("Папка '"));
+  DEBUG(directoryName);
+  
+  if (LittleFS.exists(directoryName)) {    
+    DEBUGLN(F("' обнаружена."));
+  } else {
+    DEBUGLN(F("' не обнаружена.\n"));
+    return false;
+  }
+  
+  DEBUGLN(F("Cписок файлов web-интерфейса:"));  
+
+  String dir_name(directoryName);
+  int16_t p = dir_name.lastIndexOf("/");
+  if (p >= 0) dir_name = dir_name.substring(p + 1);
+
+  checkWebSubDir(1, directoryName, dir_name);  
+  DEBUGLN();
+
+  return true;
+}
+
+void checkWebSubDir(uint8_t level, const String& full_dir_name, const String& dir_name) {
+  
+  uint32_t file_size;
+  uint8_t  lvl;
+  String file_name; file_name.reserve(25);
+  String fs;        fs.reserve(10);
+  String sp;        sp.reserve(60);
+
+  DEBUG(padRight(" ", level * 3)); DEBUG('['); DEBUG(dir_name); DEBUGLN(']');
+  
+  #if defined(ESP32)
+    File folder = LittleFS.open(full_dir_name);
+  #else
+    Dir  folder = LittleFS.openDir(full_dir_name);
+  #endif
+  
+  while (true) {
+
+    #if defined(ESP8266)
+    ESP.wdtFeed();
+    #else
+    delay(1);
+    #endif
+    
+    #if defined(ESP32)
+      File entry = folder.openNextFile();
+      if (!entry) break;
+      file_name = entry.name();
+      // Полученное имя файла содержит имя папки (на ESP32 это так, на ESP8266 - только имя файла) - оставить только имя файла
+      int16_t p = file_name.lastIndexOf("/");
+      if (p >= 0) file_name = file_name.substring(p + 1);
+    #else        
+      if (!folder.next()) break;
+      File entry = folder.openFile("r");
+      file_name = entry.name();
+    #endif
+
+    if (!entry.isDirectory()) {
+            
+      file_size = entry.size();
+      fs = file_size;
+      sp = padRight(" ", (level + 1) * 3); sp += padRight(file_name, 26);
+      DEBUG(padRight(sp, 40));      
+      DEBUGLN(padLeft(fs, 8));
+      
+    } else {
+      lvl = level + 1;
+      String str(full_dir_name); str += '/'; str += file_name;
+      if (file_name != "txt") { 
+        checkWebSubDir(lvl, str, file_name);
+      }
+    }
+    entry.close();
+  }
+}
+
+/**
+ * @brief подготовить и отправить сообщение активным вебсокет-клиентам
+ * 
+ * @param message - строка с телом сообщения
+ * @param topic - топик
+ */
+void prepareAndSendMessage(const String& message, const String& topic) {
+
+  // здесь создаётся вложенный сериализованный джейсон-объект, некрасиво, но так работает бэкэнд 
+  doc.clear();
+  doc["e"] = topic.c_str();    // т.к. объект короткоживущий - создаем через указатель
+  doc["d"] = message.c_str();
+
+  wsSrvSendAll(&ws, doc);  
+  doc.clear();
+}
+
+/**
+ * @brief serialize JsonVarian data directly to WebSocket buffer and send to ALL clients connected to WS Server
+ * функция сериализует объект непосредственно в буфер вебсокет-сервера (если достаточно памяти)
+ * и не требует создания промежуточной копии сериализованной строки в памяти
+ * 
+ * @param ws - pointer to ws server instance
+ * @param data - json object to send
+ */
+void wsSrvSendAll(AsyncWebSocket *ws, const JsonVariantConst& data){
+  
+  if (!ws->count()) return;   // no client connected, nowhere to send
+
+  size_t length = measureJson(data);
+  auto buffer = ws->makeBuffer(length);
+
+  if (!buffer) {
+    DEBUGLN(F("Недостаточно памяти для буфера отправки в WebSocket"));
+    return;    // not enough mem to send data
+  }
+  
+  #ifndef YUBOXMOD                                                                                                                                              
+    serializeJson(data, (char*)buffer->get(), length);                                                                                                        
+  #else                                                                                                                                                         
+    serializeJson(data, (char*)buffer->data(), length);                                                                                                       
+  #endif  
+  
+  ws->textAll(buffer);
+}
+ и заканчивается ';'/ Пробелы между ';' и 'void onEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
+  if (server == nullptr || client == nullptr) return;
+  switch (type) {
+    case WS_EVT_CONNECT:
+      web_client_count++;
+      last_web_client_id = client->id();
+      Serial.printf(PSTR("WebSocket клиент #%u с адреса %s\n"), (unsigned int)last_web_client_id, client->remoteIP().toString().c_str());
+      break;
+    case WS_EVT_DISCONNECT:
+      web_client_count--;
+      Serial.printf(PSTR("WebSocket клиент #%u отключен\n"), (unsigned int)client->id());
+      break;
+    case WS_EVT_DATA:
+      handleWebSocketMessage(arg, data, len, client);
+      break;
+    case WS_EVT_PONG:
+    case WS_EVT_ERROR:
+      break;
+  }
+}
+
+// ----------------------------------------------------
+
+void initWebSocket() {
+  ws.onEvent(onEvent);
+  server.addHandler(&ws);
+}
+
+void SendWeb(const String& message, const String& topic) {
+  if (web_client_count < 0) web_client_count = 0;
+  if (web_client_count == 0) return;
+
+  prepareAndSendMessage(message, topic);
+}
+
+void SendWebError(const String& message) {
+  SendWebKey("ER", message);
+}
+
+void SendWebInfo(const String& message) {
+  SendWebKey("NF", message);
+}
+
+void SendWebKey(const String& key, const String& value) {
+  String topic(TOPIC_STT);
+  String out;
+
+  // Если key - ключ с возможно большим значением - отправлять как готовый json-объект
+  // Если key - обычный ключ - удалить начальную и конечную фигурные скобки - тогда это будет
+  // просто составная часть для накопительного объекта json
+  #if defined(MAX_BUFFER_SIZE)  
+    uint16_t max_part_len = MAX_BUFFER_SIZE - 49;                  // <-- ??? должно быть нечетным, иначе почему-то substring(0,max_part_len) рвет UTF8 строку посреди символа и 1-я часть строки в конце получает "обрубок"
+  #else
+    uint16_t max_part_len = 511;                                   // <-- ??? должно быть нечетным, иначе почему-то substring(0,max_part_len) рвет UTF8 строку посреди символа и 1-я часть строки в конце получает "обрубок"
+  #endif
+                                                                   //         с нераспознаваемым символом на конце, вторая часть - "обрубок" с нераспазноваемым символом в начале. Потом такая строка упаковывается в JSON 
+                                                                   //         принимая которую WebSocket говорит что фрейм не может быть распознан как UTF8 текст и рвет соединение Web-сокета,
+                                                                   //         что в логе браузера - постоянные "клиент был отключен" и все новые и новые попытки переподключения 
+  // Топик сообщения - основной топик плюс ключ (имя параметра)
+  if (value.length() <= max_part_len) {
+    // Значение все целиком влазит в буфер - отправляем за раз всю строку
+    doc.clear();  
+    doc[key] = value;
+    serializeJson(doc, out);      
+    doc.clear();
+    prepareAndSendMessage(out, topic);
+  } else {          
+    // Значение не влазит в буфер отправки - отправляем частями
+    // Первая часть в начале имеет фразу `!`, следуюшие части кроме последней начинаются с "`>`", последняя часть - `#`
+    bool first = true;
+    String str(value);
+    String tmp; tmp.reserve(max_part_len + 6);
+    while (true) {
+      if (str.length() <= max_part_len) {
+        tmp = "`#`"; tmp += str;                      // `#` - признак окончания незавершенной строки
+        doc.clear();  
+        doc[key] = tmp;        
+        serializeJson(doc, out);      
+        doc.clear();
+        prepareAndSendMessage(out, topic);
+        out.clear();        
+        break;
+      } else {
+        tmp = (first ? "`!`" : "`>`");                // '`!`' - признак начала незавершенной строки
+        tmp += str.substring(0, max_part_len);        // '`>`' - признак продолжения незавершенной строки
+        doc.clear();
+        doc[key] = tmp;
+        serializeJson(doc, out); 
+        doc.clear();   
+        prepareAndSendMessage(out, topic);
+        out.clear();  
+        str = str.substring(max_part_len);
+        first = false;
+      }
+    }  
+  }
+}
+
+bool isClosed = false;
+
+
+bool checkWebDirectory() {
+
+  String directoryName(BASE_WEB);
+  
+  DEBUG(F("Папка '"));
+  DEBUG(directoryName);
+  
+  if (LittleFS.exists(directoryName)) {    
+    DEBUGLN(F("' обнаружена."));
+  } else {
+    DEBUGLN(F("' не обнаружена.\n"));
+    return false;
+  }
+  
+  DEBUGLN(F("Cписок файлов web-интерфейса:"));  
+
+  String dir_name(directoryName);
+  int16_t p = dir_name.lastIndexOf("/");
+  if (p >= 0) dir_name = dir_name.substring(p + 1);
+
+  checkWebSubDir(1, directoryName, dir_name);  
+  DEBUGLN();
+
+  return true;
+}
+
+void checkWebSubDir(uint8_t level, const String& full_dir_name, const String& dir_name) {
+  
+  uint32_t file_size;
+  uint8_t  lvl;
+  String file_name; file_name.reserve(25);
+  String fs;        fs.reserve(10);
+  String sp;        sp.reserve(60);
+
+  DEBUG(padRight(" ", level * 3)); DEBUG('['); DEBUG(dir_name); DEBUGLN(']');
+  
+  #if defined(ESP32)
+    File folder = LittleFS.open(full_dir_name);
+  #else
+    Dir  folder = LittleFS.openDir(full_dir_name);
+  #endif
+  
+  while (true) {
+
+    #if defined(ESP8266)
+    ESP.wdtFeed();
+    #else
+    delay(1);
+    #endif
+    
+    #if defined(ESP32)
+      File entry = folder.openNextFile();
+      if (!entry) break;
+      file_name = entry.name();
+      // Полученное имя файла содержит имя папки (на ESP32 это так, на ESP8266 - только имя файла) - оставить только имя файла
+      int16_t p = file_name.lastIndexOf("/");
+      if (p >= 0) file_name = file_name.substring(p + 1);
+    #else        
+      if (!folder.next()) break;
+      File entry = folder.openFile("r");
+      file_name = entry.name();
+    #endif
+
+    if (!entry.isDirectory()) {
+            
+      file_size = entry.size();
+      fs = file_size;
+      sp = padRight(" ", (level + 1) * 3); sp += padRight(file_name, 26);
+      DEBUG(padRight(sp, 40));      
+      DEBUGLN(padLeft(fs, 8));
+      
+    } else {
+      lvl = level + 1;
+      String str(full_dir_name); str += '/'; str += file_name;
+      if (file_name != "txt") { 
+        checkWebSubDir(lvl, str, file_name);
+      }
+    }
+    entry.close();
+  }
+}
+
+/**
+ * @brief подготовить и отправить сообщение активным вебсокет-клиентам
+ * 
+ * @param message - строка с телом сообщения
+ * @param topic - топик
+ */
+void prepareAndSendMessage(const String& message, const String& topic) {
+
+  // здесь создаётся вложенный сериализованный джейсон-объект, некрасиво, но так работает бэкэнд 
+  doc.clear();
+  doc["e"] = topic.c_str();    // т.к. объект короткоживущий - создаем через указатель
+  doc["d"] = message.c_str();
+
+  wsSrvSendAll(&ws, doc);  
+  doc.clear();
+}
+
+/**
+ * @brief serialize JsonVarian data directly to WebSocket buffer and send to ALL clients connected to WS Server
+ * функция сериализует объект непосредственно в буфер вебсокет-сервера (если достаточно памяти)
+ * и не требует создания промежуточной копии сериализованной строки в памяти
+ * 
+ * @param ws - pointer to ws server instance
+ * @param data - json object to send
+ */
+void wsSrvSendAll(AsyncWebSocket *ws, const JsonVariantConst& data){
+  
+  if (!ws->count()) return;   // no client connected, nowhere to send
+
+  size_t length = measureJson(data);
+  auto buffer = ws->makeBuffer(length);
+
+  if (!buffer) {
+    DEBUGLN(F("Недостаточно памяти для буфера отправки в WebSocket"));
+    return;    // not enough mem to send data
+  }
+  
+  #ifndef YUBOXMOD                                                                                                                                              
+    serializeJson(data, (char*)buffer->get(), length);                                                                                                        
+  #else                                                                                                                                                         
+    serializeJson(data, (char*)buffer->data(), length);                                                                                                       
+  #endif  
+  
+  ws->textAll(buffer);
+}
+ НЕ допускаются.
       command.replace("\n", "~");
       command.replace(";$", "\n");
       uint32_t count = CountTokens(command, '\n');
@@ -66,9 +528,693 @@ void handleWebSocketMessage(void *arg, uint8_t *data, size_t len, AsyncWebSocket
         cmd.replace('~', '\n');
         cmd.trim();
         
-        // После разделения команд во 2 и далее строке '$' (начало команды) удален - восстановить
-        if (cmd.charAt(0) != '$') {
-          cmd = '$' + cmd;
+        // После разделения команд во 2 и далее строке 'void onEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
+  if (server == nullptr || client == nullptr) return;
+  switch (type) {
+    case WS_EVT_CONNECT:
+      web_client_count++;
+      last_web_client_id = client->id();
+      Serial.printf(PSTR("WebSocket клиент #%u с адреса %s\n"), (unsigned int)last_web_client_id, client->remoteIP().toString().c_str());
+      break;
+    case WS_EVT_DISCONNECT:
+      web_client_count--;
+      Serial.printf(PSTR("WebSocket клиент #%u отключен\n"), (unsigned int)client->id());
+      break;
+    case WS_EVT_DATA:
+      handleWebSocketMessage(arg, data, len, client);
+      break;
+    case WS_EVT_PONG:
+    case WS_EVT_ERROR:
+      break;
+  }
+}
+
+// ----------------------------------------------------
+
+void initWebSocket() {
+  ws.onEvent(onEvent);
+  server.addHandler(&ws);
+}
+
+void SendWeb(const String& message, const String& topic) {
+  if (web_client_count < 0) web_client_count = 0;
+  if (web_client_count == 0) return;
+
+  prepareAndSendMessage(message, topic);
+}
+
+void SendWebError(const String& message) {
+  SendWebKey("ER", message);
+}
+
+void SendWebInfo(const String& message) {
+  SendWebKey("NF", message);
+}
+
+void SendWebKey(const String& key, const String& value) {
+  String topic(TOPIC_STT);
+  String out;
+
+  // Если key - ключ с возможно большим значением - отправлять как готовый json-объект
+  // Если key - обычный ключ - удалить начальную и конечную фигурные скобки - тогда это будет
+  // просто составная часть для накопительного объекта json
+  #if defined(MAX_BUFFER_SIZE)  
+    uint16_t max_part_len = MAX_BUFFER_SIZE - 49;                  // <-- ??? должно быть нечетным, иначе почему-то substring(0,max_part_len) рвет UTF8 строку посреди символа и 1-я часть строки в конце получает "обрубок"
+  #else
+    uint16_t max_part_len = 511;                                   // <-- ??? должно быть нечетным, иначе почему-то substring(0,max_part_len) рвет UTF8 строку посреди символа и 1-я часть строки в конце получает "обрубок"
+  #endif
+                                                                   //         с нераспознаваемым символом на конце, вторая часть - "обрубок" с нераспазноваемым символом в начале. Потом такая строка упаковывается в JSON 
+                                                                   //         принимая которую WebSocket говорит что фрейм не может быть распознан как UTF8 текст и рвет соединение Web-сокета,
+                                                                   //         что в логе браузера - постоянные "клиент был отключен" и все новые и новые попытки переподключения 
+  // Топик сообщения - основной топик плюс ключ (имя параметра)
+  if (value.length() <= max_part_len) {
+    // Значение все целиком влазит в буфер - отправляем за раз всю строку
+    doc.clear();  
+    doc[key] = value;
+    serializeJson(doc, out);      
+    doc.clear();
+    prepareAndSendMessage(out, topic);
+  } else {          
+    // Значение не влазит в буфер отправки - отправляем частями
+    // Первая часть в начале имеет фразу `!`, следуюшие части кроме последней начинаются с "`>`", последняя часть - `#`
+    bool first = true;
+    String str(value);
+    String tmp; tmp.reserve(max_part_len + 6);
+    while (true) {
+      if (str.length() <= max_part_len) {
+        tmp = "`#`"; tmp += str;                      // `#` - признак окончания незавершенной строки
+        doc.clear();  
+        doc[key] = tmp;        
+        serializeJson(doc, out);      
+        doc.clear();
+        prepareAndSendMessage(out, topic);
+        out.clear();        
+        break;
+      } else {
+        tmp = (first ? "`!`" : "`>`");                // '`!`' - признак начала незавершенной строки
+        tmp += str.substring(0, max_part_len);        // '`>`' - признак продолжения незавершенной строки
+        doc.clear();
+        doc[key] = tmp;
+        serializeJson(doc, out); 
+        doc.clear();   
+        prepareAndSendMessage(out, topic);
+        out.clear();  
+        str = str.substring(max_part_len);
+        first = false;
+      }
+    }  
+  }
+}
+
+bool isClosed = false;
+
+
+bool checkWebDirectory() {
+
+  String directoryName(BASE_WEB);
+  
+  DEBUG(F("Папка '"));
+  DEBUG(directoryName);
+  
+  if (LittleFS.exists(directoryName)) {    
+    DEBUGLN(F("' обнаружена."));
+  } else {
+    DEBUGLN(F("' не обнаружена.\n"));
+    return false;
+  }
+  
+  DEBUGLN(F("Cписок файлов web-интерфейса:"));  
+
+  String dir_name(directoryName);
+  int16_t p = dir_name.lastIndexOf("/");
+  if (p >= 0) dir_name = dir_name.substring(p + 1);
+
+  checkWebSubDir(1, directoryName, dir_name);  
+  DEBUGLN();
+
+  return true;
+}
+
+void checkWebSubDir(uint8_t level, const String& full_dir_name, const String& dir_name) {
+  
+  uint32_t file_size;
+  uint8_t  lvl;
+  String file_name; file_name.reserve(25);
+  String fs;        fs.reserve(10);
+  String sp;        sp.reserve(60);
+
+  DEBUG(padRight(" ", level * 3)); DEBUG('['); DEBUG(dir_name); DEBUGLN(']');
+  
+  #if defined(ESP32)
+    File folder = LittleFS.open(full_dir_name);
+  #else
+    Dir  folder = LittleFS.openDir(full_dir_name);
+  #endif
+  
+  while (true) {
+
+    #if defined(ESP8266)
+    ESP.wdtFeed();
+    #else
+    delay(1);
+    #endif
+    
+    #if defined(ESP32)
+      File entry = folder.openNextFile();
+      if (!entry) break;
+      file_name = entry.name();
+      // Полученное имя файла содержит имя папки (на ESP32 это так, на ESP8266 - только имя файла) - оставить только имя файла
+      int16_t p = file_name.lastIndexOf("/");
+      if (p >= 0) file_name = file_name.substring(p + 1);
+    #else        
+      if (!folder.next()) break;
+      File entry = folder.openFile("r");
+      file_name = entry.name();
+    #endif
+
+    if (!entry.isDirectory()) {
+            
+      file_size = entry.size();
+      fs = file_size;
+      sp = padRight(" ", (level + 1) * 3); sp += padRight(file_name, 26);
+      DEBUG(padRight(sp, 40));      
+      DEBUGLN(padLeft(fs, 8));
+      
+    } else {
+      lvl = level + 1;
+      String str(full_dir_name); str += '/'; str += file_name;
+      if (file_name != "txt") { 
+        checkWebSubDir(lvl, str, file_name);
+      }
+    }
+    entry.close();
+  }
+}
+
+/**
+ * @brief подготовить и отправить сообщение активным вебсокет-клиентам
+ * 
+ * @param message - строка с телом сообщения
+ * @param topic - топик
+ */
+void prepareAndSendMessage(const String& message, const String& topic) {
+
+  // здесь создаётся вложенный сериализованный джейсон-объект, некрасиво, но так работает бэкэнд 
+  doc.clear();
+  doc["e"] = topic.c_str();    // т.к. объект короткоживущий - создаем через указатель
+  doc["d"] = message.c_str();
+
+  wsSrvSendAll(&ws, doc);  
+  doc.clear();
+}
+
+/**
+ * @brief serialize JsonVarian data directly to WebSocket buffer and send to ALL clients connected to WS Server
+ * функция сериализует объект непосредственно в буфер вебсокет-сервера (если достаточно памяти)
+ * и не требует создания промежуточной копии сериализованной строки в памяти
+ * 
+ * @param ws - pointer to ws server instance
+ * @param data - json object to send
+ */
+void wsSrvSendAll(AsyncWebSocket *ws, const JsonVariantConst& data){
+  
+  if (!ws->count()) return;   // no client connected, nowhere to send
+
+  size_t length = measureJson(data);
+  auto buffer = ws->makeBuffer(length);
+
+  if (!buffer) {
+    DEBUGLN(F("Недостаточно памяти для буфера отправки в WebSocket"));
+    return;    // not enough mem to send data
+  }
+  
+  #ifndef YUBOXMOD                                                                                                                                              
+    serializeJson(data, (char*)buffer->get(), length);                                                                                                        
+  #else                                                                                                                                                         
+    serializeJson(data, (char*)buffer->data(), length);                                                                                                       
+  #endif  
+  
+  ws->textAll(buffer);
+}
+ (начало команды) удален - восстановить
+        if (cmd.charAt(0) != 'void onEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
+  if (server == nullptr || client == nullptr) return;
+  switch (type) {
+    case WS_EVT_CONNECT:
+      web_client_count++;
+      last_web_client_id = client->id();
+      Serial.printf(PSTR("WebSocket клиент #%u с адреса %s\n"), (unsigned int)last_web_client_id, client->remoteIP().toString().c_str());
+      break;
+    case WS_EVT_DISCONNECT:
+      web_client_count--;
+      Serial.printf(PSTR("WebSocket клиент #%u отключен\n"), (unsigned int)client->id());
+      break;
+    case WS_EVT_DATA:
+      handleWebSocketMessage(arg, data, len, client);
+      break;
+    case WS_EVT_PONG:
+    case WS_EVT_ERROR:
+      break;
+  }
+}
+
+// ----------------------------------------------------
+
+void initWebSocket() {
+  ws.onEvent(onEvent);
+  server.addHandler(&ws);
+}
+
+void SendWeb(const String& message, const String& topic) {
+  if (web_client_count < 0) web_client_count = 0;
+  if (web_client_count == 0) return;
+
+  prepareAndSendMessage(message, topic);
+}
+
+void SendWebError(const String& message) {
+  SendWebKey("ER", message);
+}
+
+void SendWebInfo(const String& message) {
+  SendWebKey("NF", message);
+}
+
+void SendWebKey(const String& key, const String& value) {
+  String topic(TOPIC_STT);
+  String out;
+
+  // Если key - ключ с возможно большим значением - отправлять как готовый json-объект
+  // Если key - обычный ключ - удалить начальную и конечную фигурные скобки - тогда это будет
+  // просто составная часть для накопительного объекта json
+  #if defined(MAX_BUFFER_SIZE)  
+    uint16_t max_part_len = MAX_BUFFER_SIZE - 49;                  // <-- ??? должно быть нечетным, иначе почему-то substring(0,max_part_len) рвет UTF8 строку посреди символа и 1-я часть строки в конце получает "обрубок"
+  #else
+    uint16_t max_part_len = 511;                                   // <-- ??? должно быть нечетным, иначе почему-то substring(0,max_part_len) рвет UTF8 строку посреди символа и 1-я часть строки в конце получает "обрубок"
+  #endif
+                                                                   //         с нераспознаваемым символом на конце, вторая часть - "обрубок" с нераспазноваемым символом в начале. Потом такая строка упаковывается в JSON 
+                                                                   //         принимая которую WebSocket говорит что фрейм не может быть распознан как UTF8 текст и рвет соединение Web-сокета,
+                                                                   //         что в логе браузера - постоянные "клиент был отключен" и все новые и новые попытки переподключения 
+  // Топик сообщения - основной топик плюс ключ (имя параметра)
+  if (value.length() <= max_part_len) {
+    // Значение все целиком влазит в буфер - отправляем за раз всю строку
+    doc.clear();  
+    doc[key] = value;
+    serializeJson(doc, out);      
+    doc.clear();
+    prepareAndSendMessage(out, topic);
+  } else {          
+    // Значение не влазит в буфер отправки - отправляем частями
+    // Первая часть в начале имеет фразу `!`, следуюшие части кроме последней начинаются с "`>`", последняя часть - `#`
+    bool first = true;
+    String str(value);
+    String tmp; tmp.reserve(max_part_len + 6);
+    while (true) {
+      if (str.length() <= max_part_len) {
+        tmp = "`#`"; tmp += str;                      // `#` - признак окончания незавершенной строки
+        doc.clear();  
+        doc[key] = tmp;        
+        serializeJson(doc, out);      
+        doc.clear();
+        prepareAndSendMessage(out, topic);
+        out.clear();        
+        break;
+      } else {
+        tmp = (first ? "`!`" : "`>`");                // '`!`' - признак начала незавершенной строки
+        tmp += str.substring(0, max_part_len);        // '`>`' - признак продолжения незавершенной строки
+        doc.clear();
+        doc[key] = tmp;
+        serializeJson(doc, out); 
+        doc.clear();   
+        prepareAndSendMessage(out, topic);
+        out.clear();  
+        str = str.substring(max_part_len);
+        first = false;
+      }
+    }  
+  }
+}
+
+bool isClosed = false;
+
+
+bool checkWebDirectory() {
+
+  String directoryName(BASE_WEB);
+  
+  DEBUG(F("Папка '"));
+  DEBUG(directoryName);
+  
+  if (LittleFS.exists(directoryName)) {    
+    DEBUGLN(F("' обнаружена."));
+  } else {
+    DEBUGLN(F("' не обнаружена.\n"));
+    return false;
+  }
+  
+  DEBUGLN(F("Cписок файлов web-интерфейса:"));  
+
+  String dir_name(directoryName);
+  int16_t p = dir_name.lastIndexOf("/");
+  if (p >= 0) dir_name = dir_name.substring(p + 1);
+
+  checkWebSubDir(1, directoryName, dir_name);  
+  DEBUGLN();
+
+  return true;
+}
+
+void checkWebSubDir(uint8_t level, const String& full_dir_name, const String& dir_name) {
+  
+  uint32_t file_size;
+  uint8_t  lvl;
+  String file_name; file_name.reserve(25);
+  String fs;        fs.reserve(10);
+  String sp;        sp.reserve(60);
+
+  DEBUG(padRight(" ", level * 3)); DEBUG('['); DEBUG(dir_name); DEBUGLN(']');
+  
+  #if defined(ESP32)
+    File folder = LittleFS.open(full_dir_name);
+  #else
+    Dir  folder = LittleFS.openDir(full_dir_name);
+  #endif
+  
+  while (true) {
+
+    #if defined(ESP8266)
+    ESP.wdtFeed();
+    #else
+    delay(1);
+    #endif
+    
+    #if defined(ESP32)
+      File entry = folder.openNextFile();
+      if (!entry) break;
+      file_name = entry.name();
+      // Полученное имя файла содержит имя папки (на ESP32 это так, на ESP8266 - только имя файла) - оставить только имя файла
+      int16_t p = file_name.lastIndexOf("/");
+      if (p >= 0) file_name = file_name.substring(p + 1);
+    #else        
+      if (!folder.next()) break;
+      File entry = folder.openFile("r");
+      file_name = entry.name();
+    #endif
+
+    if (!entry.isDirectory()) {
+            
+      file_size = entry.size();
+      fs = file_size;
+      sp = padRight(" ", (level + 1) * 3); sp += padRight(file_name, 26);
+      DEBUG(padRight(sp, 40));      
+      DEBUGLN(padLeft(fs, 8));
+      
+    } else {
+      lvl = level + 1;
+      String str(full_dir_name); str += '/'; str += file_name;
+      if (file_name != "txt") { 
+        checkWebSubDir(lvl, str, file_name);
+      }
+    }
+    entry.close();
+  }
+}
+
+/**
+ * @brief подготовить и отправить сообщение активным вебсокет-клиентам
+ * 
+ * @param message - строка с телом сообщения
+ * @param topic - топик
+ */
+void prepareAndSendMessage(const String& message, const String& topic) {
+
+  // здесь создаётся вложенный сериализованный джейсон-объект, некрасиво, но так работает бэкэнд 
+  doc.clear();
+  doc["e"] = topic.c_str();    // т.к. объект короткоживущий - создаем через указатель
+  doc["d"] = message.c_str();
+
+  wsSrvSendAll(&ws, doc);  
+  doc.clear();
+}
+
+/**
+ * @brief serialize JsonVarian data directly to WebSocket buffer and send to ALL clients connected to WS Server
+ * функция сериализует объект непосредственно в буфер вебсокет-сервера (если достаточно памяти)
+ * и не требует создания промежуточной копии сериализованной строки в памяти
+ * 
+ * @param ws - pointer to ws server instance
+ * @param data - json object to send
+ */
+void wsSrvSendAll(AsyncWebSocket *ws, const JsonVariantConst& data){
+  
+  if (!ws->count()) return;   // no client connected, nowhere to send
+
+  size_t length = measureJson(data);
+  auto buffer = ws->makeBuffer(length);
+
+  if (!buffer) {
+    DEBUGLN(F("Недостаточно памяти для буфера отправки в WebSocket"));
+    return;    // not enough mem to send data
+  }
+  
+  #ifndef YUBOXMOD                                                                                                                                              
+    serializeJson(data, (char*)buffer->get(), length);                                                                                                        
+  #else                                                                                                                                                         
+    serializeJson(data, (char*)buffer->data(), length);                                                                                                       
+  #endif  
+  
+  ws->textAll(buffer);
+}
+) {
+          cmd = 'void onEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len) {
+  if (server == nullptr || client == nullptr) return;
+  switch (type) {
+    case WS_EVT_CONNECT:
+      web_client_count++;
+      last_web_client_id = client->id();
+      Serial.printf(PSTR("WebSocket клиент #%u с адреса %s\n"), (unsigned int)last_web_client_id, client->remoteIP().toString().c_str());
+      break;
+    case WS_EVT_DISCONNECT:
+      web_client_count--;
+      Serial.printf(PSTR("WebSocket клиент #%u отключен\n"), (unsigned int)client->id());
+      break;
+    case WS_EVT_DATA:
+      handleWebSocketMessage(arg, data, len, client);
+      break;
+    case WS_EVT_PONG:
+    case WS_EVT_ERROR:
+      break;
+  }
+}
+
+// ----------------------------------------------------
+
+void initWebSocket() {
+  ws.onEvent(onEvent);
+  server.addHandler(&ws);
+}
+
+void SendWeb(const String& message, const String& topic) {
+  if (web_client_count < 0) web_client_count = 0;
+  if (web_client_count == 0) return;
+
+  prepareAndSendMessage(message, topic);
+}
+
+void SendWebError(const String& message) {
+  SendWebKey("ER", message);
+}
+
+void SendWebInfo(const String& message) {
+  SendWebKey("NF", message);
+}
+
+void SendWebKey(const String& key, const String& value) {
+  String topic(TOPIC_STT);
+  String out;
+
+  // Если key - ключ с возможно большим значением - отправлять как готовый json-объект
+  // Если key - обычный ключ - удалить начальную и конечную фигурные скобки - тогда это будет
+  // просто составная часть для накопительного объекта json
+  #if defined(MAX_BUFFER_SIZE)  
+    uint16_t max_part_len = MAX_BUFFER_SIZE - 49;                  // <-- ??? должно быть нечетным, иначе почему-то substring(0,max_part_len) рвет UTF8 строку посреди символа и 1-я часть строки в конце получает "обрубок"
+  #else
+    uint16_t max_part_len = 511;                                   // <-- ??? должно быть нечетным, иначе почему-то substring(0,max_part_len) рвет UTF8 строку посреди символа и 1-я часть строки в конце получает "обрубок"
+  #endif
+                                                                   //         с нераспознаваемым символом на конце, вторая часть - "обрубок" с нераспазноваемым символом в начале. Потом такая строка упаковывается в JSON 
+                                                                   //         принимая которую WebSocket говорит что фрейм не может быть распознан как UTF8 текст и рвет соединение Web-сокета,
+                                                                   //         что в логе браузера - постоянные "клиент был отключен" и все новые и новые попытки переподключения 
+  // Топик сообщения - основной топик плюс ключ (имя параметра)
+  if (value.length() <= max_part_len) {
+    // Значение все целиком влазит в буфер - отправляем за раз всю строку
+    doc.clear();  
+    doc[key] = value;
+    serializeJson(doc, out);      
+    doc.clear();
+    prepareAndSendMessage(out, topic);
+  } else {          
+    // Значение не влазит в буфер отправки - отправляем частями
+    // Первая часть в начале имеет фразу `!`, следуюшие части кроме последней начинаются с "`>`", последняя часть - `#`
+    bool first = true;
+    String str(value);
+    String tmp; tmp.reserve(max_part_len + 6);
+    while (true) {
+      if (str.length() <= max_part_len) {
+        tmp = "`#`"; tmp += str;                      // `#` - признак окончания незавершенной строки
+        doc.clear();  
+        doc[key] = tmp;        
+        serializeJson(doc, out);      
+        doc.clear();
+        prepareAndSendMessage(out, topic);
+        out.clear();        
+        break;
+      } else {
+        tmp = (first ? "`!`" : "`>`");                // '`!`' - признак начала незавершенной строки
+        tmp += str.substring(0, max_part_len);        // '`>`' - признак продолжения незавершенной строки
+        doc.clear();
+        doc[key] = tmp;
+        serializeJson(doc, out); 
+        doc.clear();   
+        prepareAndSendMessage(out, topic);
+        out.clear();  
+        str = str.substring(max_part_len);
+        first = false;
+      }
+    }  
+  }
+}
+
+bool isClosed = false;
+
+
+bool checkWebDirectory() {
+
+  String directoryName(BASE_WEB);
+  
+  DEBUG(F("Папка '"));
+  DEBUG(directoryName);
+  
+  if (LittleFS.exists(directoryName)) {    
+    DEBUGLN(F("' обнаружена."));
+  } else {
+    DEBUGLN(F("' не обнаружена.\n"));
+    return false;
+  }
+  
+  DEBUGLN(F("Cписок файлов web-интерфейса:"));  
+
+  String dir_name(directoryName);
+  int16_t p = dir_name.lastIndexOf("/");
+  if (p >= 0) dir_name = dir_name.substring(p + 1);
+
+  checkWebSubDir(1, directoryName, dir_name);  
+  DEBUGLN();
+
+  return true;
+}
+
+void checkWebSubDir(uint8_t level, const String& full_dir_name, const String& dir_name) {
+  
+  uint32_t file_size;
+  uint8_t  lvl;
+  String file_name; file_name.reserve(25);
+  String fs;        fs.reserve(10);
+  String sp;        sp.reserve(60);
+
+  DEBUG(padRight(" ", level * 3)); DEBUG('['); DEBUG(dir_name); DEBUGLN(']');
+  
+  #if defined(ESP32)
+    File folder = LittleFS.open(full_dir_name);
+  #else
+    Dir  folder = LittleFS.openDir(full_dir_name);
+  #endif
+  
+  while (true) {
+
+    #if defined(ESP8266)
+    ESP.wdtFeed();
+    #else
+    delay(1);
+    #endif
+    
+    #if defined(ESP32)
+      File entry = folder.openNextFile();
+      if (!entry) break;
+      file_name = entry.name();
+      // Полученное имя файла содержит имя папки (на ESP32 это так, на ESP8266 - только имя файла) - оставить только имя файла
+      int16_t p = file_name.lastIndexOf("/");
+      if (p >= 0) file_name = file_name.substring(p + 1);
+    #else        
+      if (!folder.next()) break;
+      File entry = folder.openFile("r");
+      file_name = entry.name();
+    #endif
+
+    if (!entry.isDirectory()) {
+            
+      file_size = entry.size();
+      fs = file_size;
+      sp = padRight(" ", (level + 1) * 3); sp += padRight(file_name, 26);
+      DEBUG(padRight(sp, 40));      
+      DEBUGLN(padLeft(fs, 8));
+      
+    } else {
+      lvl = level + 1;
+      String str(full_dir_name); str += '/'; str += file_name;
+      if (file_name != "txt") { 
+        checkWebSubDir(lvl, str, file_name);
+      }
+    }
+    entry.close();
+  }
+}
+
+/**
+ * @brief подготовить и отправить сообщение активным вебсокет-клиентам
+ * 
+ * @param message - строка с телом сообщения
+ * @param topic - топик
+ */
+void prepareAndSendMessage(const String& message, const String& topic) {
+
+  // здесь создаётся вложенный сериализованный джейсон-объект, некрасиво, но так работает бэкэнд 
+  doc.clear();
+  doc["e"] = topic.c_str();    // т.к. объект короткоживущий - создаем через указатель
+  doc["d"] = message.c_str();
+
+  wsSrvSendAll(&ws, doc);  
+  doc.clear();
+}
+
+/**
+ * @brief serialize JsonVarian data directly to WebSocket buffer and send to ALL clients connected to WS Server
+ * функция сериализует объект непосредственно в буфер вебсокет-сервера (если достаточно памяти)
+ * и не требует создания промежуточной копии сериализованной строки в памяти
+ * 
+ * @param ws - pointer to ws server instance
+ * @param data - json object to send
+ */
+void wsSrvSendAll(AsyncWebSocket *ws, const JsonVariantConst& data){
+  
+  if (!ws->count()) return;   // no client connected, nowhere to send
+
+  size_t length = measureJson(data);
+  auto buffer = ws->makeBuffer(length);
+
+  if (!buffer) {
+    DEBUGLN(F("Недостаточно памяти для буфера отправки в WebSocket"));
+    return;    // not enough mem to send data
+  }
+  
+  #ifndef YUBOXMOD                                                                                                                                              
+    serializeJson(data, (char*)buffer->get(), length);                                                                                                        
+  #else                                                                                                                                                         
+    serializeJson(data, (char*)buffer->data(), length);                                                                                                       
+  #endif  
+  
+  ws->textAll(buffer);
+}
+ + cmd;
         }
         // После разделения команд во 2 и далее строке ';' (конец команды) удален - восстановить
         // Команда '$6 ' не может быть в пакете и признак ';' (конец команды) не используется - не восстанавливать
@@ -107,12 +1253,29 @@ void handleWebSocketMessage(void *arg, uint8_t *data, size_t len, AsyncWebSocket
             }          
           } else {
             // Поместить пришедшую команду в очередь обработки
-            if (queueLength < QSIZE_IN) {
-              queueLength++;
-              cmdQueue[queueWriteIdx++] = cmd;
-              if (queueWriteIdx >= QSIZE_IN) queueWriteIdx = 0;
-            } else {
-              DEBUG(F("Переполнение очереди входящих команд - ")); DEBUG(QSIZE_IN); DEBUG(F("; ")); DEBUGLN(cmd);
+            bool queued = false;
+            #if defined(ESP32)
+              if (webQueueMutex && xSemaphoreTake(webQueueMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+                if (queueLength < QSIZE_IN) {
+                  cmdQueue[queueWriteIdx] = cmd;
+                  queueWriteIdx++;
+                  if (queueWriteIdx >= QSIZE_IN) queueWriteIdx = 0;
+                  queueLength++;
+                  queued = true;
+                }
+                xSemaphoreGive(webQueueMutex);
+              }
+            #else
+              if (queueLength < QSIZE_IN) {
+                cmdQueue[queueWriteIdx] = cmd;
+                queueWriteIdx++;
+                if (queueWriteIdx >= QSIZE_IN) queueWriteIdx = 0;
+                queueLength++;
+                queued = true;
+              }
+            #endif
+            if (!queued) {
+              DEBUG(F("Очередь входящих команд занята или переполнена - ")); DEBUGLN(cmd);
               printMemoryInfo();
             }
           }

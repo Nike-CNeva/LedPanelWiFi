@@ -375,6 +375,10 @@ void setup() {
     delay(300);
   }
 
+  #if defined(ESP32)
+    InitializeQueues();
+  #endif
+
   bool isWireInitialized = getWiringInitialized();
   if (!(isWireInitialized && isEEPROMInitialized)) {
     initializeWiring();

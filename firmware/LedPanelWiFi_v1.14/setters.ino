@@ -5,15 +5,55 @@
 
 #include "timeProcessor.h"
 
-// Добавление ключа в список изменившихся параметров, чьи новые значения необходимо отправить на сервер
-void addKeyToChanged(const String& key) {
+// Добавление ключа в список изменившихся параметров основного цикла.
+static void addKeyToChangedLocal(const String& key) {
   String search('|'); search += key; search += '|';
-  // Если ключа еще нет в строке измененных параметров - добавить 
-  if (changed_keys.length() == 0) changed_keys = search; else 
-  if (changed_keys.indexOf(search) < 0) {
+  if (changed_keys.length() == 0) changed_keys = search;
+  else if (changed_keys.indexOf(search) < 0) {
     changed_keys += key;
     changed_keys += '|';
   }
+}
+
+// На ESP32 асинхронные callback передают ключи через mutex.
+void addKeyToChanged(const String& key) {
+  #if defined(ESP32)
+    if (!webQueueMutex) {
+      addKeyToChangedLocal(key);
+      return;
+    }
+    if (xSemaphoreTake(webQueueMutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+      String search('|'); search += key; search += '|';
+      if (pendingStateKeys.length() == 0) pendingStateKeys = search;
+      else if (pendingStateKeys.indexOf(search) < 0) {
+        pendingStateKeys += key;
+        pendingStateKeys += '|';
+      }
+      xSemaphoreGive(webQueueMutex);
+    } else {
+      DEBUGLN(F("Не удалось передать ключ состояния в основной цикл"));
+    }
+  #else
+    addKeyToChangedLocal(key);
+  #endif
+}
+
+// Перенос ключей из асинхронной очереди в список, обслуживаемый только loopTask.
+void processRequestedStateKeys() {
+  #if defined(ESP32)
+    if (!webQueueMutex || xSemaphoreTake(webQueueMutex, 0) != pdTRUE) return;
+    String pending = pendingStateKeys;
+    pendingStateKeys = "";
+    xSemaphoreGive(webQueueMutex);
+
+    int16_t start = 0;
+    while (start < pending.length()) {
+      int16_t end = pending.indexOf('|', start);
+      if (end < 0) end = pending.length();
+      if (end > start) addKeyToChangedLocal(pending.substring(start, end));
+      start = end + 1;
+    }
+  #endif
 }
 
 // PS isTurnedOff

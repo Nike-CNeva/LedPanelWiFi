@@ -883,39 +883,75 @@ void notifyUnknownCommand(const String& text) {
 
 // Отправка в WEB канал - текущие значения переменных
 void SendCurrentState(String& keys) {
+  if (keys.length() == 0) return;
 
-  // Эта функция SendCurrentState() вызывается из одного места, после вызова стрка changed_keys, передаваемая сюда по адресу обнуляется
-  // Поэтому мы можем не создавать ноаве копии строки, а изменять ее каа нам нужно тут - все равно по вызоде из функции она будет обнклена
-  // Если строка начинается с '|' - удалить начальный '|'
-  // Если строка заканчивается с '|' - удалить последний '|'
-  if (keys.charAt(0) == '|') keys.setCharAt(0,' ');
+  if (keys.charAt(0) == '|') keys.setCharAt(0, ' ');
   if (keys.charAt(keys.length() - 1) == '|') keys.setCharAt(keys.length() - 1, ' ');
   keys.trim();
-    
+
+  #if ARDUINOJSON_VERSION_MAJOR == 6
+    DynamicJsonDocument stateDoc(MAX_BUFFER_SIZE);
+    const uint16_t batchLimit = MAX_BUFFER_SIZE / 2 - 32;
+  #else
+    ArduinoJson::V721PB22::JsonDocument stateDoc;
+    const uint16_t batchLimit = 224;
+  #endif
+
+  String batch;
+  batch.reserve(batchLimit + 1);
+  auto flushBatch = [&]() {
+    if (batch.length() == 0) return;
+    String payload;
+    payload.reserve(batch.length() + 2);
+    payload += '{';
+    payload += batch;
+    payload += '}';
+    prepareAndSendMessage(payload, TOPIC_STT);
+    batch = "";
+  };
+
   int16_t pos_start = 0;
   int16_t pos_end = keys.indexOf('|', pos_start);
-  int16_t len = keys.length();
+  const int16_t len = keys.length();
   if (pos_end < 0) pos_end = len;
 
-  String key; key.reserve(6);
-  String s_tmp; s_tmp.reserve(OUT_CMD_SIZE);
-   
-  // Строка keys содержит ключи запрашиваемых данных, разделенных знаком '|', например "CE|CC|CO|CK|NC|SC|C1|DC|DD|DI|NP|NT|NZ|NS|DW|OF"
+  String key; key.reserve(8);
+  String value; value.reserve(OUT_CMD_SIZE);
+
   while (pos_start < len && pos_end >= pos_start) {
-    if (pos_end > pos_start) {      
+    if (pos_end > pos_start) {
       key = keys.substring(pos_start, pos_end);
       if (key.length() > 0) {
-        s_tmp = getStateValue(key, thisMode, true);
-        SendWebKey(key, s_tmp);
-      }      
+        value = getStateValue(key, thisMode, true);
+        if (value.length() > batchLimit) {
+          flushBatch();
+          SendWebKey(key, value);
+        } else {
+          stateDoc.clear();
+          stateDoc[key] = value;
+          String item;
+          serializeJson(stateDoc, item);
+          if (item.length() >= 2) {
+            String payload = item.substring(1, item.length() - 1);
+            if (payload.length() > batchLimit) {
+              flushBatch();
+              SendWebKey(key, value);
+            } else {
+              if (batch.length() && batch.length() + 1 + payload.length() > batchLimit) flushBatch();
+              if (batch.length()) batch += ',';
+              batch += payload;
+            }
+          }
+        }
+      }
     }
     yield();
     pos_start = pos_end + 1;
     pos_end = keys.indexOf('|', pos_start);
     if (pos_end < 0) pos_end = len;
   }
+  flushBatch();
 }
-
 String pinName(int8_t pin) {
   #if defined(ESP8266) 
     switch (pin) {
@@ -965,9 +1001,17 @@ void InitializeQueues() {
   // Если новая команда (длина строки) менее зарезервированной - будет использован тот же кусок памяти без выделения нового
   // Это позволит избежать излишней фрагментации
   if (isQueueInitialized) return;
-  
+
+  #if defined(ESP32)
+    if (webQueueMutex == nullptr) webQueueMutex = xSemaphoreCreateMutex();
+    if (webQueueMutex == nullptr) {
+      DEBUGLN(F("Не удалось создать mutex очередей WebSocket"));
+      return;
+    }
+    pendingStateKeys.reserve(256);
+  #endif
+
   int32_t mem_prv, mem_now;
-  isQueueInitialized = true;
   mem_prv = ESP.getFreeHeap();
 
   changed_keys.reserve(90);
@@ -977,6 +1021,7 @@ void InitializeQueues() {
   }
   
   mem_now = ESP.getFreeHeap();
+  isQueueInitialized = true;
   printMemoryDiff(mem_prv, mem_now, F("Резервирование памяти под очередь сообщений:"));
 }
 

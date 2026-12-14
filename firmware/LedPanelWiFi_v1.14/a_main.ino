@@ -40,7 +40,9 @@ void process() {
     
   // принимаем данные
   parsing();
-  
+
+  processRequestedStateKeys();
+
   #if (USE_E131 == 1)
     streaming = e131 != NULL && (workMode == MASTER || (workMode == SLAVE && (e131_wait_command || ((!e131->isEmpty() || (millis() - e131_last_packet <= E131_TIMEOUT)))))); 
     if (!e131_streaming && streaming) {
@@ -974,13 +976,23 @@ void parsing() {
 
   // ****************** ПАРСИНГ *****************
 
-  // Есть поступившие команды в очереди?
-  if (queueLength == 0) return;
-
-  // Извлечь
-  incomeBuffer = cmdQueue[queueReadIdx++];
-  if (queueReadIdx >= QSIZE_IN) queueReadIdx = 0;
-  queueLength--;
+  // Извлечь команду. На ESP32 очередь одновременно обслуживается loopTask и AsyncTCP.
+  #if defined(ESP32)
+    if (!webQueueMutex || xSemaphoreTake(webQueueMutex, pdMS_TO_TICKS(50)) != pdTRUE) return;
+    if (queueLength == 0) {
+      xSemaphoreGive(webQueueMutex);
+      return;
+    }
+    incomeBuffer = cmdQueue[queueReadIdx++];
+    if (queueReadIdx >= QSIZE_IN) queueReadIdx = 0;
+    queueLength--;
+    xSemaphoreGive(webQueueMutex);
+  #else
+    if (queueLength == 0) return;
+    incomeBuffer = cmdQueue[queueReadIdx++];
+    if (queueReadIdx >= QSIZE_IN) queueReadIdx = 0;
+    queueLength--;
+  #endif
   
   yield();
 
