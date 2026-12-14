@@ -14,6 +14,7 @@ on:
       - "web/**"
       - "libraries/**"
       - "platformio.ini"
+      - "esp32s3_16MiB.csv"
       - "tools/**"
       - ".github/workflows/build-wemos.yml"
   workflow_dispatch:
