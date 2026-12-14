@@ -635,6 +635,28 @@ void FastLEDshow() {
   #endif               // пнуть вывод на матрицу второй раз сразу же после первого
 
   prevShowTimer = millis();
+
+  // Отправляем предпросмотр независимо от расчёта эффектов и физического вывода.
+  // Не накапливаем очередь кадров: отправляем только свежий кадр, максимум 10 раз/с.
+  if (previewWs.count() > 0 && pWIDTH == 16 && pHEIGHT == 12) {
+    static uint32_t lastPreviewFrame = 0;
+    const uint32_t now = millis();
+    if ((uint32_t)(now - lastPreviewFrame) >= 100) {
+      lastPreviewFrame = now;
+      static uint8_t previewFrame[16 * 12 * 3];
+      uint16_t offset = 0;
+      const uint8_t brightness = FastLED.getBrightness();
+      for (int16_t y = (int16_t)pHEIGHT - 1; y >= 0; --y) {
+        for (uint8_t x = 0; x < pWIDTH; ++x) {
+          const CRGB &pixel = leds[getPixelNumber(x, (uint8_t)y)];
+          previewFrame[offset++] = scale8(pixel.r, brightness);
+          previewFrame[offset++] = scale8(pixel.g, brightness);
+          previewFrame[offset++] = scale8(pixel.b, brightness);
+        }
+      }
+      previewWs.binaryAll((const char *)previewFrame, offset);
+    }
+  }
 }
 
 void FastLEDsetBrightness(uint8_t value) {
