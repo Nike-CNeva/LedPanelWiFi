@@ -949,7 +949,6 @@ void setup() {
   connectToNetwork();
 
   // Обработчики событий web-сервера
-  #if defined(ESP8266) && (USE_OTA == 1)
   // OTA upload endpoints remain available to the integrated settings page.
   // Static fallback serves the main application; OTA is integrated into settings.
   server.serveStatic("/", LittleFS, BASE_WEB)
@@ -1136,7 +1135,6 @@ void setup() {
     });
   #endif
 
-  #endif
 
   DefaultHeaders::Instance().addHeader("Access-Control-Allow-Origin", "*");
   
